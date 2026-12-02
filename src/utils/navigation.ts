@@ -2,12 +2,13 @@ import { PrincipalType } from 'librechat-data-provider';
 import type * as t from '@/types';
 
 /**
- * A normalized in-app path with its query and fragment, or `/` when the
- * browser could interpret it as an external URL.
+ * A normalized in-app path with its query and fragment. Invalid destinations
+ * and values containing raw control characters fall back to `/`.
  */
 export function toSafeRedirect(value: string | undefined): string {
   if (!value || !value.startsWith('/')) return '/';
   if (value.startsWith('//') || value.startsWith('/\\')) return '/';
+  if (/\p{Cc}/u.test(value)) return '/';
   const origin = 'https://admin.invalid';
   try {
     const url = new URL(value, origin);
