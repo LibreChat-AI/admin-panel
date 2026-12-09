@@ -403,14 +403,42 @@ describe('ScopeSelector keyboard', () => {
     await screen.findByRole('option', { name: /^ADMIN/ });
   }
 
-  it('highlights the open profile, so Enter in the untouched search keeps it', async () => {
-    const { onSelect, onOpenChange } = renderSelector({ selection: openEngineering });
+  it.each([
+    { name: 'Base', selection: { type: 'BASE' } as const, label: /^com_scope_base_config/ },
+    { name: 'a profile', selection: openEngineering, label: /^Engineering/ },
+  ])('keeps the empty search open when editing $name', async ({ selection, label }) => {
+    const { onSelect, onOpenChange } = renderSelector({ selection });
     await row(/^Engineering/);
-    await waitFor(() => expect(highlighted()).toHaveAccessibleName(/^Engineering/));
+    await waitFor(() => expect(highlighted()).toHaveAccessibleName(label));
     expect(searchInput()).toHaveFocus();
     await press('{Enter}');
+    expect(searchInput()).toHaveFocus();
     expect(onSelect).not.toHaveBeenCalled();
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('requires a new search or list navigation after clearing the search', async () => {
+    const { onSelect, onOpenChange } = renderSelector({ selection: openEngineering });
+    const user = userEvent.setup();
+    await row(/^Engineering/);
+    await user.type(searchInput(), 'bob');
+    await waitFor(() => expect(highlighted()).toHaveAccessibleName(/^Bob Test/));
+    await user.clear(searchInput());
+    await row(/^Engineering/);
+    await user.keyboard('{Enter}');
+    expect(searchInput()).toHaveFocus();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('selects the highlighted result of a nonempty search with Enter', async () => {
+    const { onSelect } = renderSelector();
+    const user = userEvent.setup();
+    await row(/^Engineering/);
+    await user.type(searchInput(), 'bob');
+    await waitFor(() => expect(highlighted()).toHaveAccessibleName(/^Bob Test/));
+    await user.keyboard('{Enter}');
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith({ type: 'SCOPE', scope: scopes[3] });
   });
 
   it('highlights the open profile again when reopened', async () => {
