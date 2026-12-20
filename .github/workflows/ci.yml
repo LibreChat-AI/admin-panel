@@ -3,7 +3,6 @@ name: CI
 on:
   pull_request:
 
-
 permissions:
   contents: read
 
@@ -12,6 +11,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  docker:
+    name: Docker smoke test (${{ matrix.arch }})
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build production image
+        run: docker build -t admin-panel:ci .
+
+      - name: Check health, application shell and stylesheet
+        run: bash scripts/docker.sh admin-panel:ci
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
