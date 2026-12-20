@@ -129,6 +129,14 @@ describe('adminLoginFn', () => {
       },
       'federated_login',
     ],
+    [
+      403,
+      {
+        code: 'EMAIL_LOGIN_DISABLED',
+        message: 'Email login is not allowed.',
+      },
+      'email_login_disabled',
+    ],
     [404, { message: 'Email does not exist.' }, 'invalid_credentials'],
     [404, { message: 'Incorrect password.' }, 'invalid_credentials'],
     [422, { message: 'Email not verified.' }, 'email_not_verified'],

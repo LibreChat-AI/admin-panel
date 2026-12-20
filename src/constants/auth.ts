@@ -15,11 +15,18 @@ export const TENANT_CONTEXT_REQUIRED_CODE = 'TENANT_CONTEXT_REQUIRED';
  */
 export const TWO_FACTOR_FEDERATED_LOGIN_BLOCKED_CODE = 'TWO_FACTOR_FEDERATED_LOGIN_BLOCKED';
 
+/**
+ * LibreChat's 403 `code` on password sign-in when `ALLOW_EMAIL_LOGIN=false`:
+ * email/password sign-in is disabled on the server.
+ */
+export const EMAIL_LOGIN_DISABLED_CODE = 'EMAIL_LOGIN_DISABLED';
+
 /** The phrase of each sign-in failure. */
 export const AUTH_ERROR_KEYS: Readonly<Record<t.AuthErrorCode, string>> = {
   tenant_required: 'com_auth_error_tenant_required',
   not_admin: 'com_auth_error_not_admin',
   federated_login: 'com_auth_error_federated_login',
+  email_login_disabled: 'com_auth_error_email_login_disabled',
   invalid_credentials: 'com_auth_error_invalid_credentials',
   email_not_verified: 'com_auth_error_email_not_verified',
   rate_limited: 'com_auth_error_rate_limited',
