@@ -45,6 +45,9 @@ const valueLength = (setCookie: string): number => cookieValue(setCookie).length
 const withoutValue = (setCookie: string): string =>
   `${cookieName(setCookie)}${setCookie.slice(setCookie.indexOf(';'))}`;
 
+/** Characters of the expiry (a millisecond timestamp) a seal now carries. */
+const SEAL_EXPIRY_LENGTH = 13;
+
 /** Unseals written cookies the way the previous layer reads them back. */
 async function unsealWritten(setCookies: string[]): Promise<t.SessionRecord> {
   const main = cookieValue(setCookies.find((c) => cookieName(c) === 'admin-session') ?? '');
@@ -130,7 +133,8 @@ describe('useAppSession', () => {
     );
     expect(setCookies.map(withoutValue)).toEqual(LEGACY_SET_COOKIES.chunked.map(withoutValue));
     expect(cookieValue(setCookies[0])).toBe('__chunked__2');
-    expect(setCookies.map(valueLength)).toEqual(LEGACY_SET_COOKIES.chunked.map(valueLength));
+    const [main, first, last] = LEGACY_SET_COOKIES.chunked.map(valueLength);
+    expect(setCookies.map(valueLength)).toEqual([main, first, last + SEAL_EXPIRY_LENGTH]);
     expect((await unsealWritten(setCookies)).data).toEqual(LEGACY_SESSION_DATA.chunked);
   });
 
@@ -152,6 +156,29 @@ describe('useAppSession', () => {
       lastVerified: LEGACY_SESSION_DATA.chunked.lastVerified,
       lastActivity: LEGACY_SESSION_DATA.chunked.lastActivity,
     });
+  });
+
+  it('opens a session for as long as its cookie lasts, and no longer', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const day = 24 * 60 * 60 * 1000;
+      const readUser = async (cookies: string[]) => {
+        let user: t.SessionData['user'];
+        await inRequest(cookies, (session) => {
+          user = session.data.user;
+        });
+        return user;
+      };
+      const setCookies = await inRequest([], (session) =>
+        session.update(LEGACY_SESSION_DATA.login),
+      );
+      vi.setSystemTime(Date.now() + 6 * day);
+      expect(await readUser(setCookies)).toEqual(LEGACY_SESSION_DATA.login.user);
+      vi.setSystemTime(Date.now() + 2 * day);
+      expect(await readUser(setCookies)).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('starts a new session when the cookie was sealed with another secret', async () => {

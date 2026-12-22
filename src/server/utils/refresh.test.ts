@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 
 const sessionState: { data: Record<string, unknown> } = { data: {} };
 const updateSpy = vi.fn(async (next: Record<string, unknown>) => {
@@ -37,11 +37,18 @@ import {
 
 const fetchMock = vi.fn();
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
   fetchMock.mockReset();
   updateSpy.mockClear();
   sessionState.data = {};
   tenantHeader.value = undefined;
   vi.stubGlobal('fetch', fetchMock);
+});
+
+/** Forgets the renewals a test made, so the next one can reuse its tokens. */
+afterEach(() => {
+  vi.runAllTimers();
+  vi.useRealTimers();
 });
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -255,6 +262,49 @@ describe('refreshAdminTokenDeduped', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(resA?.token).toBe('jwt-tenant-a');
     expect(resB?.token).toBe('jwt-tenant-b');
+  });
+});
+
+describe('a request that still carries the replaced refresh token', () => {
+  const stale = () => ({
+    token: 'jwt-1',
+    refreshToken: 'late-rt1',
+    tokenProvider: 'librechat',
+    user: { id: 'late-user' },
+  });
+  const renewed = () =>
+    new Response(JSON.stringify({ token: 'jwt-2' }), {
+      headers: { 'Set-Cookie': 'refreshToken=late-rt2; Path=/; HttpOnly' },
+    });
+
+  it('gets the renewed session instead of renewing again', async () => {
+    fetchMock.mockResolvedValueOnce(renewed());
+    sessionState.data = stale();
+    await refreshOn401();
+
+    sessionState.data = stale();
+    await expect(refreshOn401()).resolves.toBe('jwt-2');
+
+    expect(sessionState.data).toMatchObject({ token: 'jwt-2', refreshToken: 'late-rt2' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('is refused by LibreChat once the renewal is no longer recent', async () => {
+    fetchMock.mockResolvedValueOnce(renewed()).mockResolvedValueOnce(jsonResponse(401, {}));
+    sessionState.data = stale();
+    await refreshOn401();
+    vi.advanceTimersByTime(60_000);
+
+    sessionState.data = stale();
+    await expect(refreshOn401()).rejects.toThrow('OPENID_SESSION_ENDED');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('renews again when the first renewal kept the refresh token', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200, { token: 'jwt-n' }));
+    await refreshAdminTokenDeduped('kept-rt', 'openid', 'late-user');
+    await refreshAdminTokenDeduped('kept-rt', 'openid', 'late-user');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
 
