@@ -69,6 +69,12 @@ describe('classifyReportedIssue', () => {
     expect(wording('custom', { reason: 'public_ip' })).toBe(
       'is a public IP address: enter a private address, or a hostname that resolves to one',
     );
+    expect(wording('custom', { reason: 'private_address', address: 'localhost:11434' })).toBe(
+      'is a private address: use a public one, or ask the operator to add localhost:11434 to endpoints.allowedAddresses in librechat.yaml',
+    );
+    expect(classifyReportedIssue('custom', { reason: 'private_address' })).toEqual({
+      code: 'custom',
+    });
     expect(classifyReportedIssue('custom', { reason: 'some_new_rule' })).toEqual({
       code: 'custom',
     });
