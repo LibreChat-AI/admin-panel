@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   scopes: [] as Array<Pick<t.ConfigScope, 'principalType' | 'principalId'>>,
   members: [] as Array<{ userId: string; name: string; email: string }>,
   permissions: {} as Record<string, Record<string, boolean>>,
+  read: async (): Promise<object> => ({}),
   found: { id: 'u2', name: 'Joe', email: 'joe@example.com' },
 }));
 
@@ -39,7 +40,7 @@ vi.mock('@/server', () => ({
   MEMBERS_PAGE_SIZE: 20,
   roleQueryOptions: (name: string) => ({
     queryKey: ['role', name],
-    queryFn: async () => ({ ...role, permissions: state.permissions }),
+    queryFn: () => state.read(),
   }),
   roleMembersQueryOptions: (id: string, page: number) => ({
     queryKey: ['roleMembers', id, page],
@@ -103,6 +104,7 @@ beforeEach(() => {
   state.scopes = [{ principalType: PrincipalType.ROLE, principalId: 'EDITORS' }];
   state.members = [];
   state.permissions = {};
+  state.read = async () => ({ ...role, permissions: state.permissions });
 });
 
 describe('EditRoleDialog rename note', () => {
@@ -270,6 +272,47 @@ describe('EditRoleDialog retry', () => {
     expect(addRoleMemberFn).toHaveBeenLastCalledWith({ data: { roleId: 'WRITERS', userId: 'u2' } });
     expect(updateRoleFn).toHaveBeenCalledTimes(1);
     expect(removeRoleMemberFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps failed permission changes while the renamed role is still loading', async () => {
+    state.permissions = { WEB_SEARCH: { USE: false } };
+    vi.mocked(updateRoleFn).mockImplementation(async () => {
+      state.read = () => new Promise(() => {});
+      return { role: { ...role, id: 'WRITERS', name: 'WRITERS' } };
+    });
+    vi.mocked(updateRolePermissionsFn).mockRejectedValue(new Error('boom'));
+    renderDialog();
+    await rename('WRITERS');
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'com_access_tab_permissions' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'com_perm_type_WEB_SEARCH' }));
+    save();
+    await waitFor(() => expect(updateRolePermissionsFn).toHaveBeenCalledTimes(1));
+    await saveSettled();
+
+    save();
+    await waitFor(() => expect(updateRolePermissionsFn).toHaveBeenCalledTimes(2));
+    expect(updateRolePermissionsFn).toHaveBeenLastCalledWith({
+      data: { id: 'WRITERS', permissions: { WEB_SEARCH: { USE: true } } },
+    });
+  });
+
+  it('keeps a removal staged while the save is running', async () => {
+    let refuse: (error: Error) => void = () => {};
+    vi.mocked(addRoleMemberFn).mockReturnValue(
+      new Promise((_, reject) => {
+        refuse = reject;
+      }),
+    );
+    renderDialog();
+    const remove = await screen.findByLabelText('com_access_remove_member Jane');
+    fireEvent.click(screen.getByText('found user'));
+    save();
+    await waitFor(() => expect(addRoleMemberFn).toHaveBeenCalledTimes(1));
+    fireEvent.click(remove);
+    refuse(new Error('boom'));
+    await saveSettled();
+    expect(screen.getByText('com_access_pending_removals(1)')).toBeInTheDocument();
+    expect(screen.getByText('com_access_pending_additions(1)')).toBeInTheDocument();
   });
 
   it('does not send saved permissions again', async () => {

@@ -87,17 +87,18 @@ export function EditGroupDialog({ group, canManage, onClose }: t.EditGroupDialog
           removeGroupMemberFn({ data: { groupId: group.id, userId: member.userId } }),
         ),
       ]);
-      const memberIds = [
-        ...pendingAdditions.map((user) => user.id),
-        ...pendingRemovals.map((member) => member.userId),
-      ];
-      const failed = new Set(memberIds.filter((_, i) => memberResults[i].status === 'rejected'));
-      if (failed.size > 0) {
-        setPendingAdditions((prev) => prev.filter((user) => failed.has(user.id)));
-        setPendingRemovals((prev) => prev.filter((member) => failed.has(member.userId)));
+      const savedChanges = new Set(
+        [...pendingAdditions, ...pendingRemovals].filter(
+          (_, i) => memberResults[i].status === 'fulfilled',
+        ),
+      );
+      const failedCount = memberResults.length - savedChanges.size;
+      if (failedCount > 0) {
+        setPendingAdditions((prev) => prev.filter((user) => !savedChanges.has(user)));
+        setPendingRemovals((prev) => prev.filter((member) => !savedChanges.has(member)));
         const parts: string[] = [];
         if (detailsDirty) parts.push(localize('com_access_details_saved'));
-        parts.push(localize('com_access_member_ops_failed', { count: failed.size }));
+        parts.push(localize('com_access_member_ops_failed', { count: failedCount }));
         throw new Error(parts.join(', '));
       }
       return { name: submittedName };

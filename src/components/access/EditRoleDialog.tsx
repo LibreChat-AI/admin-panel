@@ -119,6 +119,12 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
           data: { id: saved.id, name: submittedName, description },
         });
         roleId = result.role.id;
+        if (roleDetail.data) {
+          queryClient.setQueryData(roleQueryOptions(roleId).queryKey, {
+            ...result.role,
+            permissions: roleDetail.data.permissions,
+          });
+        }
         setSaved({ ...saved, id: roleId, name: submittedName, description });
       }
       if (permissionsDirty) {
@@ -145,18 +151,19 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
           removeRoleMemberFn({ data: { roleId, userId: member.userId } }),
         ),
       ]);
-      const memberIds = [
-        ...pendingAdditions.map((user) => user.id),
-        ...pendingRemovals.map((member) => member.userId),
-      ];
-      const failed = new Set(memberIds.filter((_, i) => memberResults[i].status === 'rejected'));
-      if (failed.size > 0) {
-        setPendingAdditions((prev) => prev.filter((user) => failed.has(user.id)));
-        setPendingRemovals((prev) => prev.filter((member) => failed.has(member.userId)));
+      const savedChanges = new Set(
+        [...pendingAdditions, ...pendingRemovals].filter(
+          (_, i) => memberResults[i].status === 'fulfilled',
+        ),
+      );
+      const failedCount = memberResults.length - savedChanges.size;
+      if (failedCount > 0) {
+        setPendingAdditions((prev) => prev.filter((user) => !savedChanges.has(user)));
+        setPendingRemovals((prev) => prev.filter((member) => !savedChanges.has(member)));
         const parts: string[] = [];
         if (detailsDirty) parts.push(localize('com_access_details_saved'));
         if (permissionsDirty) parts.push(localize('com_access_permissions_saved'));
-        parts.push(localize('com_access_member_ops_failed', { count: failed.size }));
+        parts.push(localize('com_access_member_ops_failed', { count: failedCount }));
         throw new Error(parts.join(', '));
       }
       return { roleId, name: submittedName };
