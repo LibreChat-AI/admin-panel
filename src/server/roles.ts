@@ -11,7 +11,7 @@ import { SystemRoles } from 'librechat-data-provider';
 import { createServerFn } from '@tanstack/react-start';
 import type { AdminMember } from '@librechat/data-schemas';
 import type * as t from '@/types';
-import { apiFetch, extractApiError } from './utils/api';
+import { apiErrorBodyMessage, apiFetch, extractApiError } from './utils/api';
 import { MEMBERS_PAGE_SIZE } from './groups';
 import { fetchAllPages } from '@/utils';
 
@@ -262,6 +262,9 @@ export const addRoleMemberFn = createServerFn({ method: 'POST' })
     return { success: true };
   });
 
+/** The admin roles API's reply when the user to remove does not hold the role. */
+const NOT_A_ROLE_MEMBER_ERROR = 'User is not a member of this role';
+
 export const removeRoleMemberFn = createServerFn({ method: 'POST' })
   .validator(z.object({ roleId: z.string(), userId: z.string() }))
   .handler(async ({ data }: { data: { roleId: string; userId: string } }) => {
@@ -269,8 +272,8 @@ export const removeRoleMemberFn = createServerFn({ method: 'POST' })
       `/api/admin/roles/${encodeURIComponent(data.roleId)}/members/${encodeURIComponent(data.userId)}`,
       { method: 'DELETE' },
     );
-    if (!response.ok && response.status !== 404) {
-      await extractApiError(response, 'Failed to remove role member');
-    }
-    return { success: true };
+    if (response.ok || response.status === 404) return { success: true };
+    const body = (await response.json().catch(() => ({}))) as t.ApiErrorBody;
+    if (response.status === 400 && body.error === NOT_A_ROLE_MEMBER_ERROR) return { success: true };
+    throw new Error(apiErrorBodyMessage(body, response.status, 'Failed to remove role member'));
   });
