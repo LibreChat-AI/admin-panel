@@ -3943,6 +3943,7 @@
   "com_cap_implied_by": "Implied by {{cap}}",
   "com_cap_grant_success": "Capability granted",
   "com_cap_revoke_success": "Capability revoked",
+  "com_cap_load_error": "Unable to load capabilities.",
   "com_cap_empty": "No principals with capabilities found",
   "com_cap_type_filter": "Principal type filter",
   "com_cap_col_type": "Type",

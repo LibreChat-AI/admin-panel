@@ -24,6 +24,7 @@ import {
   isAuditEntryId,
 } from '@/constants';
 import { apiFetch, extractApiError } from './utils/api';
+import { fetchAllPages } from '@/utils';
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -52,20 +53,34 @@ function toAdminSystemGrant(raw: RawGrant): AdminSystemGrant {
 
 // ── Reads ────────────────────────────────────────────────────────────
 
-export const getAllGrantsFn = createServerFn({ method: 'GET' }).handler(
-  async (): Promise<{ grants: AdminSystemGrant[] }> => {
-    const response = await apiFetch('/api/admin/grants');
-    if (!response.ok) {
-      await extractApiError(response, 'Failed to fetch grants');
-    }
-    const json = (await response.json()) as { grants: RawGrant[] };
-    return { grants: json.grants.map(toAdminSystemGrant) };
-  },
-);
+/** Backend max per request is 200; the grants page reads every grant in pages of this size. */
+const ALL_GRANTS_LIMIT = 200;
+
+export const getGrantsFn = createServerFn({ method: 'GET' })
+  .validator(z.object({ offset: z.number() }))
+  .handler(
+    async ({
+      data,
+    }: {
+      data: { offset: number };
+    }): Promise<{ grants: AdminSystemGrant[]; total: number }> => {
+      const response = await apiFetch(
+        `/api/admin/grants?limit=${ALL_GRANTS_LIMIT}&offset=${data.offset}`,
+      );
+      if (!response.ok) {
+        await extractApiError(response, 'Failed to fetch grants');
+      }
+      const json = (await response.json()) as { grants: RawGrant[]; total: number };
+      return { grants: json.grants.map(toAdminSystemGrant), total: json.total };
+    },
+  );
 
 export const allGrantsQueryOptions = queryOptions({
   queryKey: ['systemGrants'],
-  queryFn: () => getAllGrantsFn().then((r) => r.grants),
+  queryFn: () =>
+    fetchAllPages((offset) =>
+      getGrantsFn({ data: { offset } }).then(({ grants, total }) => ({ items: grants, total })),
+    ),
   staleTime: 30_000,
 });
 
