@@ -4,7 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type * as t from '@/types';
 import { DIALOG_CLOSERS, expectFocusBack, openFrom, renderWithOpener } from '@/test/focus';
-import { removeRoleMemberFn, updateRoleFn, updateRolePermissionsFn } from '@/server';
+import {
+  addRoleMemberFn,
+  removeRoleMemberFn,
+  updateRoleFn,
+  updateRolePermissionsFn,
+} from '@/server';
 import { BUNDLED_CONFIG_FEATURES } from '@/constants';
 import { EditRoleDialog } from '../EditRoleDialog';
 
@@ -13,6 +18,7 @@ const state = vi.hoisted(() => ({
   scopes: [] as Array<Pick<t.ConfigScope, 'principalType' | 'principalId'>>,
   members: [] as Array<{ userId: string; name: string; email: string }>,
   permissions: {} as Record<string, Record<string, boolean>>,
+  found: { id: 'u2', name: 'Joe', email: 'joe@example.com' },
 }));
 
 vi.mock('@/hooks', async () => {
@@ -47,6 +53,16 @@ vi.mock('@/server', () => ({
   addRoleMemberFn: vi.fn(),
   removeRoleMemberFn: vi.fn(),
   updateRolePermissionsFn: vi.fn(),
+}));
+
+/** The user search, reduced to its one result. */
+vi.mock('@/components/shared', async (importActual) => ({
+  ...(await importActual<typeof import('@/components/shared')>()),
+  UserSearchInline: ({ onAdd }: t.UserSearchInlineProps) => (
+    <button type="button" onClick={() => onAdd(state.found)}>
+      found user
+    </button>
+  ),
 }));
 
 /** jsdom has no ResizeObserver; the permission switches inside a form measure themselves with one. */
@@ -218,6 +234,88 @@ describe('EditRoleDialog permissions', () => {
     expect(screen.getByRole('button', { name: 'com_ui_save' })).toBeEnabled();
     fireEvent.click(screen.getByRole('switch', { name: WEB_SEARCH }));
     expect(screen.getByRole('button', { name: 'com_ui_save' })).toBeDisabled();
+  });
+});
+
+describe('EditRoleDialog retry', () => {
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'com_ui_save' }));
+  const saveSettled = () =>
+    waitFor(() => expect(screen.getByRole('button', { name: 'com_ui_cancel' })).toBeEnabled());
+
+  beforeEach(() => {
+    for (const fn of [updateRoleFn, updateRolePermissionsFn, addRoleMemberFn, removeRoleMemberFn]) {
+      vi.mocked(fn).mockReset();
+    }
+    state.members = [{ userId: 'u1', name: 'Jane', email: 'jane@example.com' }];
+  });
+
+  it('continues a renamed role under its new id, sending only what is left', async () => {
+    vi.mocked(updateRoleFn).mockResolvedValue({
+      role: { ...role, id: 'WRITERS', name: 'WRITERS' },
+    });
+    vi.mocked(removeRoleMemberFn).mockResolvedValue({ success: true });
+    vi.mocked(addRoleMemberFn)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue({ success: true });
+    renderDialog();
+    await rename('WRITERS');
+    fireEvent.click(await screen.findByLabelText('com_access_remove_member Jane'));
+    fireEvent.click(screen.getByText('found user'));
+    save();
+    await waitFor(() => expect(addRoleMemberFn).toHaveBeenCalledTimes(1));
+    await saveSettled();
+
+    save();
+    await waitFor(() => expect(addRoleMemberFn).toHaveBeenCalledTimes(2));
+    expect(addRoleMemberFn).toHaveBeenLastCalledWith({ data: { roleId: 'WRITERS', userId: 'u2' } });
+    expect(updateRoleFn).toHaveBeenCalledTimes(1);
+    expect(removeRoleMemberFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not send saved permissions again', async () => {
+    state.permissions = { WEB_SEARCH: { USE: false } };
+    vi.mocked(updateRolePermissionsFn).mockImplementation(async () => {
+      state.permissions = { WEB_SEARCH: { USE: true } };
+      return { role: { ...role, permissions: state.permissions } as t.Role };
+    });
+    vi.mocked(addRoleMemberFn).mockRejectedValue(new Error('boom'));
+    renderDialog();
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'com_access_tab_permissions' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'com_perm_type_WEB_SEARCH' }));
+    fireEvent.click(screen.getByText('found user'));
+    save();
+    await waitFor(() => expect(addRoleMemberFn).toHaveBeenCalledTimes(1));
+    await saveSettled();
+
+    save();
+    await waitFor(() => expect(addRoleMemberFn).toHaveBeenCalledTimes(2));
+    expect(updateRolePermissionsFn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('EditRoleDialog member staging', () => {
+  beforeEach(() => {
+    vi.mocked(addRoleMemberFn).mockReset().mockResolvedValue({ success: true });
+    vi.mocked(removeRoleMemberFn).mockReset().mockResolvedValue({ success: true });
+    state.members = [{ userId: 'u2', name: 'Joe', email: 'joe@example.com' }];
+  });
+
+  it('keeps a member staged for removal who is added again', async () => {
+    renderDialog();
+    fireEvent.click(await screen.findByLabelText('com_access_remove_member Joe'));
+    expect(screen.getByRole('button', { name: 'com_ui_save' })).toBeEnabled();
+    fireEvent.click(screen.getByText('found user'));
+    expect(screen.getByRole('button', { name: 'com_ui_save' })).toBeDisabled();
+  });
+
+  it('removes a member who was staged as an addition before', async () => {
+    renderDialog();
+    const remove = await screen.findByLabelText('com_access_remove_member Joe');
+    fireEvent.click(screen.getByText('found user'));
+    fireEvent.click(remove);
+    fireEvent.click(screen.getByRole('button', { name: 'com_ui_save' }));
+    await waitFor(() => expect(removeRoleMemberFn).toHaveBeenCalledTimes(1));
+    expect(addRoleMemberFn).not.toHaveBeenCalled();
   });
 });
 
