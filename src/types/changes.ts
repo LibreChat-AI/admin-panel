@@ -239,6 +239,8 @@ export interface ReportedIssueParams {
   multipleOf?: number;
   /** A refinement's stable reason (`missing_port`). */
   reason?: string;
+  /** The environment variable refused at its address (`env_destination_not_allowed`). */
+  variable?: string;
 }
 
 /** A rejected value the admin API reports: where, a stable code, and (`issueParams`) its bounds. */

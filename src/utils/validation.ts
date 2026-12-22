@@ -169,6 +169,8 @@ const ISSUE_MESSAGES: Readonly<Record<string, string>> = {
   custom_missing_port: 'must include a port, for example localhost:11434',
   custom_public_ip:
     'is a public IP address: enter a private address, or a hostname that resolves to one',
+  custom_env_destination_not_allowed:
+    "uses an environment variable at an address it isn't paired with: enter your own key, or ask the operator to add the address for {{variable}} to envDestinations in librechat.yaml",
   secret_reentry_required:
     'must be entered again: LibreChat does not send a stored key to a new destination',
   env_reference_not_allowed:
@@ -426,6 +428,11 @@ export function classifyReportedIssue(
     }
     case 'custom': {
       const reasonCode = params.reason ? `custom_${params.reason}` : undefined;
+      if (reasonCode === 'custom_env_destination_not_allowed') {
+        return params.variable
+          ? { code: reasonCode, params: { variable: params.variable } }
+          : { code };
+      }
       return { code: reasonCode && reasonCode in ISSUE_MESSAGES ? reasonCode : code };
     }
     default:

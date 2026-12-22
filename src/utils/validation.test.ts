@@ -69,6 +69,14 @@ describe('classifyReportedIssue', () => {
     expect(wording('custom', { reason: 'public_ip' })).toBe(
       'is a public IP address: enter a private address, or a hostname that resolves to one',
     );
+    expect(
+      wording('custom', { reason: 'env_destination_not_allowed', variable: 'GATEWAY_KEY' }),
+    ).toBe(
+      "uses an environment variable at an address it isn't paired with: enter your own key, or ask the operator to add the address for GATEWAY_KEY to envDestinations in librechat.yaml",
+    );
+    expect(classifyReportedIssue('custom', { reason: 'env_destination_not_allowed' })).toEqual({
+      code: 'custom',
+    });
     expect(classifyReportedIssue('custom', { reason: 'some_new_rule' })).toEqual({
       code: 'custom',
     });
