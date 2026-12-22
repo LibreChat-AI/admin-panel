@@ -39,7 +39,18 @@ export const apiFetch = createServerOnlyFn(
   },
 );
 
+/**
+ * `encodeURIComponent` leaves `.` and `..` as they are, and `fetch` resolves
+ * them as steps in the path, so an id with that name would address another route.
+ */
+function hasDotSegment(path: string): boolean {
+  const [pathname] = path.split('?', 1);
+  return pathname.split('/').some((segment) => segment === '.' || segment === '..');
+}
+
 async function fetchWithSession(path: string, init?: RequestInit): Promise<Response> {
+  if (hasDotSegment(path)) throw new Error('Invalid identifier');
+
   const initialToken = await ensureFreshBearer(PROACTIVE_REFRESH_SKEW_MS);
   if (!initialToken) {
     throw new Error('OPENID_SESSION_ENDED');
