@@ -171,6 +171,8 @@ const ISSUE_MESSAGES: Readonly<Record<string, string>> = {
     'is a public IP address: enter a private address, or a hostname that resolves to one',
   custom_private_address:
     'is a private address: use a public one, or ask the operator to add {{address}} to endpoints.allowedAddresses in librechat.yaml',
+  custom_unlisted_code_environment:
+    'is not the address of a code environment in librechat.yaml: ask the operator to add this environment to endpoints.agents.statefulCodeSessions.environments there',
   secret_reentry_required:
     'must be entered again: LibreChat does not send a stored key to a new destination',
   env_reference_not_allowed:

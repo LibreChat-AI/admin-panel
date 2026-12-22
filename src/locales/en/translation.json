@@ -894,6 +894,7 @@
   "com_config_issue_custom_missing_port": "must include a port, for example localhost:11434",
   "com_config_issue_custom_public_ip": "is a public IP address: enter a private address, or a hostname that resolves to one",
   "com_config_issue_custom_private_address": "is a private address: use a public one, or ask the operator to add {{address}} to endpoints.allowedAddresses in librechat.yaml",
+  "com_config_issue_custom_unlisted_code_environment": "is not the address of a code environment in librechat.yaml: ask the operator to add this environment to endpoints.agents.statefulCodeSessions.environments there",
   "com_config_issue_secret_reentry_required": "must be entered again: {{fields}} changed, and LibreChat doesn't send a stored key to a new destination",
   "com_config_issue_env_reference_not_allowed": "references an environment variable admin settings may not read. Use one librechat.yaml already references, or ask the server operator to add it to CONFIG_OVERRIDE_ENV_ALLOWLIST",
   "com_config_issue_mcp_api_key_missing": "must be entered: this server sends an API key you provide for everyone. Enter it, or let each user provide their own",

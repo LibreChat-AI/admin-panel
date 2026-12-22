@@ -75,6 +75,9 @@ describe('classifyReportedIssue', () => {
     expect(classifyReportedIssue('custom', { reason: 'private_address' })).toEqual({
       code: 'custom',
     });
+    expect(wording('custom', { reason: 'unlisted_code_environment' })).toBe(
+      'is not the address of a code environment in librechat.yaml: ask the operator to add this environment to endpoints.agents.statefulCodeSessions.environments there',
+    );
     expect(classifyReportedIssue('custom', { reason: 'some_new_rule' })).toEqual({
       code: 'custom',
     });
