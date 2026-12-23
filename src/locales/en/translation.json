@@ -1631,7 +1631,7 @@
   "com_config_desc_interface_contextCost": "Show the estimated cost of a conversation's context.",
   "com_config_desc_interface_contextUsage": "Show how much of the model's context window a conversation uses.",
   "com_config_desc_categories_builtin": "General, and any category an agent still uses, always stay.",
-  "com_config_desc_category_value": "Saved on each agent. To rename a built-in category, enter its value: general, hr, rd, finance, it, sales or aftersales.",
+  "com_config_desc_category_value": "To rename a built-in category, enter its value: general, hr, rd, finance, it, sales or aftersales.",
   "com_config_desc_category_label": "Shown to users. Leave empty to show the value.",
   "com_config_desc_interface_currency": "Show context cost in another currency than US dollars.",
   "com_config_desc_interface_landingFooter": "Where the welcome screen shows the disclaimer and policy links: at the bottom of the page, under the composer, or not at all. A custom footer still shows when this is off.",
