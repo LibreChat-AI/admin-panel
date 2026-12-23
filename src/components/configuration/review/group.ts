@@ -8,7 +8,12 @@ import {
   isConfigRecord,
   findKeyedCollectionEntry,
 } from '@/utils';
-import { SKIP_REASON_KEYS, BUILT_IN_PROVIDERS, getConfigSection } from '@/constants';
+import {
+  SKIP_REASON_KEYS,
+  getConfigSection,
+  BUILT_IN_PROVIDERS,
+  AGENT_CATEGORY_LIST_PATH,
+} from '@/constants';
 import { CONFIG_TABS, OTHER_TAB, SECTION_META, splitCamelCase } from '../configMeta';
 import { findSchemaField, getFieldOptions, childSchemaField } from '../controls';
 import { getFieldMeta, labelForPath } from '../meta';
@@ -21,6 +26,7 @@ const NOUN_KEYS: Readonly<Record<string, string>> = {
   'modelSpecs.list': 'com_config_review_noun_spec',
   mcpServers: 'com_config_review_noun_mcp',
   'endpoints.azureOpenAI.groups': 'com_config_review_noun_group',
+  [AGENT_CATEGORY_LIST_PATH]: 'com_config_review_noun_category',
 };
 
 const SCOPE_TYPE_KEYS: Readonly<Record<string, string>> = {

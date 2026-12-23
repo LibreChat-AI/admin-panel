@@ -10,7 +10,7 @@ import {
   stripSecretPreviewValues,
 } from '@/utils';
 import { isConfigValueEqual, normalizeForSave } from '../edits';
-import { TERMS_ACCEPTANCE_PATH } from '@/constants';
+import { AGENT_CATEGORY_LIST_PATH, TERMS_ACCEPTANCE_PATH } from '@/constants';
 import { findSchemaField } from '../controls';
 import { isPathUnder } from '../configMeta';
 
@@ -19,6 +19,7 @@ const IDENTITY_KEYS: Readonly<Record<string, string>> = {
   'endpoints.custom': 'name',
   'modelSpecs.list': 'name',
   'endpoints.azureOpenAI.groups': 'group',
+  [AGENT_CATEGORY_LIST_PATH]: 'value',
 };
 
 /** Keys tried, in order, to identify the entries of other lists of objects. */

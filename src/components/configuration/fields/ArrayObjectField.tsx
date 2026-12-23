@@ -5,7 +5,7 @@ import { RowFilterContext } from '@/contexts/RowFilterContext';
 import { getEntryIdentity, getEntryTitle } from './entries';
 import { AddItemButton } from '@/components/shared';
 import { ObjectEntryCard } from './ObjectEntryCard';
-import { isRowVisible } from '@/utils';
+import { getEntryKey, getKeyedCollection, isRowVisible } from '@/utils';
 
 /**
  * List of object entries as cards. Add appends an entry and expands, scrolls
@@ -39,6 +39,10 @@ export function ArrayObjectField({
   const rowFilter = useContext(RowFilterContext);
   const markersOf = useEntryMarkers(path);
   const items = Array.isArray(value) ? value : [];
+  /** A keyed list's entries are told apart by its key (two categories can share a label). */
+  const entryKey = path ? getKeyedCollection(path)?.key : undefined;
+  const identityOf = (item: t.ConfigValue): string | null =>
+    entryKey ? (getEntryKey(item, entryKey) ?? null) : getEntryIdentity(item);
   /** Card ids the table of contents and deep links target (`section-endpoints-custom-3`). */
   const entryCardId = (index: number): string | undefined => {
     if (entryIdPrefix) return `${entryIdPrefix}-${index}`;
@@ -46,7 +50,7 @@ export function ArrayObjectField({
   };
   const itemsRef = useRef(items);
   itemsRef.current = items;
-  const keys = useListKeys({ items, identity: getEntryIdentity, prefix: `${id}-entry` });
+  const keys = useListKeys({ items, identity: identityOf, prefix: `${id}-entry` });
   const [newKeys, setNewKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [removed, setRemoved] = useState<Array<t.PendingRemoval<string> & { focus: boolean }>>([]);
   const prevRef = useRef({ length: items.length, session: editSessionId, keys });
@@ -59,9 +63,9 @@ export function ArrayObjectField({
   } | null>(null);
 
   /** Entries back in the list (Undo, a removal reverted from the review) are no longer pending deletion. */
-  const liveIdentities = new Set(items.map(getEntryIdentity));
+  const liveIdentities = new Set(items.map(identityOf));
   const restored = removed.filter((ghost) => {
-    const identity = getEntryIdentity(ghost.value);
+    const identity = identityOf(ghost.value);
     return identity != null && liveIdentities.has(identity);
   });
   if (restored.length > 0) {
@@ -70,8 +74,8 @@ export function ArrayObjectField({
 
   const prev = prevRef.current;
   if (prev.keys !== keys) {
-    const lastIdentity = getEntryIdentity(items[items.length - 1]);
-    const isRestored = restored.some((ghost) => getEntryIdentity(ghost.value) === lastIdentity);
+    const lastIdentity = identityOf(items[items.length - 1]);
+    const isRestored = restored.some((ghost) => identityOf(ghost.value) === lastIdentity);
     const appended =
       !undoingRef.current &&
       !isRestored &&
@@ -152,8 +156,7 @@ export function ArrayObjectField({
     const index = items.findIndex(
       (item) =>
         item === restoredItem ||
-        (getEntryIdentity(item) != null &&
-          getEntryIdentity(item) === getEntryIdentity(restoredItem)),
+        (identityOf(item) != null && identityOf(item) === identityOf(restoredItem)),
     );
     if (index < 0) return;
     undoFocusRef.current = null;
@@ -174,8 +177,7 @@ export function ArrayObjectField({
     const landed = items[move.index];
     const sameEntry =
       landed === move.item ||
-      (getEntryIdentity(landed) != null &&
-        getEntryIdentity(landed) === getEntryIdentity(move.item));
+      (identityOf(landed) != null && identityOf(landed) === identityOf(move.item));
     if (!sameEntry) return;
     moveFocusRef.current = null;
     const cardId = entryCardId(move.index);

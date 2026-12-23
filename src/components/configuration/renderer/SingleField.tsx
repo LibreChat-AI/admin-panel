@@ -225,18 +225,22 @@ export function SingleFieldRenderer({
   }
 
   if (kind === 'array-object') {
-    const ownsList =
-      getKeyedCollection(path)?.merge === 'replace' &&
-      (isDbOverride || state.isOverride) &&
-      !isPendingReset;
+    const replacesList = getKeyedCollection(path)?.merge === 'replace';
+    const ownsList = replacesList && (isDbOverride || state.isOverride) && !isPendingReset;
+    const willOwnList =
+      replacesList &&
+      !ownsList &&
+      valuesScope != null &&
+      Object.keys(editedValues ?? {}).some((key) => `${key}.`.startsWith(`${path}.`));
     return (
       <ArrayObjectNestedGroup
         notice={
-          ownsList ? (
+          ownsList || willOwnList ? (
             <ListOwnershipNotice
               isScope={valuesScope != null}
+              pending={willOwnList}
               onRevert={
-                !disabled && permissions?.canEdit !== false && onResetField
+                ownsList && !disabled && permissions?.canEdit !== false && onResetField
                   ? () => onResetField(path)
                   : undefined
               }

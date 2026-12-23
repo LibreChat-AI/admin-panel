@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { screen, within, fireEvent } from '@testing-library/react';
+import { PrincipalType } from 'librechat-data-provider';
+import { screen, within, waitFor, fireEvent } from '@testing-library/react';
+import type * as t from '@/types';
 import { sectionFields, renderSection } from './harness';
 import { InterfaceRenderer } from '../Interface';
 import { INTERFACE_GROUPS } from '@/constants';
+import { createPathIndex } from '@/utils';
 import '@/locales/i18n';
 
 /** Group titles, without the count badge ("Retention, 0 of 4 set"). */
@@ -105,5 +108,57 @@ describe('InterfaceRenderer', () => {
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Require acceptance' }));
     expect(onChange).toHaveBeenCalledWith('interface.termsOfService.modalAcceptance', true);
+  });
+});
+
+describe('Agent categories', () => {
+  const LIST = 'interface.marketplace.categories.list';
+  const education = { value: 'education', label: 'Education' };
+  const legal = { value: 'legal', label: 'Legal' };
+  const withList = (list: t.ConfigRecord[]) => ({
+    interface: { marketplace: { categories: { list } } },
+  });
+
+  it('moves a category with its buttons and keeps focus on it', async () => {
+    const { onChange } = renderSection(InterfaceRenderer, {
+      section: 'interface',
+      yaml: withList([education, legal]),
+    });
+    expect(screen.queryByRole('button', { name: 'Move Education up' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Move Education down' }));
+    expect(onChange).toHaveBeenLastCalledWith(LIST, [legal, education]);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Move Education up' })).toHaveFocus(),
+    );
+  });
+
+  it('removes a category, and brings the right one back when two share a label', () => {
+    const twin = { value: 'learning', label: 'Education' };
+    const { onChange } = renderSection(InterfaceRenderer, {
+      section: 'interface',
+      yaml: withList([education, twin]),
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete Education' })[1]);
+    expect(onChange).toHaveBeenLastCalledWith(LIST, [education]);
+    fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
+    expect(onChange).toHaveBeenLastCalledWith(LIST, [education, twin]);
+  });
+
+  it('says that a list edited in a profile replaces the whole Base list', () => {
+    const notice = /replaces the whole list these users inherit from Base/;
+    renderSection(InterfaceRenderer, {
+      section: 'interface',
+      yaml: withList([education, legal]),
+      scope: {
+        principalType: PrincipalType.ROLE,
+        name: 'Teachers',
+        overrides: {},
+        overridePaths: createPathIndex([]),
+        tombstones: new Set(),
+      },
+    });
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Legal' }));
+    expect(screen.getByText(notice)).toBeInTheDocument();
   });
 });

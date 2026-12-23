@@ -1,7 +1,6 @@
 import { vi } from 'vitest';
 import { useMemo, useState } from 'react';
 import { act, render } from '@testing-library/react';
-import { configSchema } from 'librechat-data-provider';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
@@ -19,7 +18,7 @@ import { extractSchemaTree, extractSchemaDefaults, getSchemaPathSet } from '@/se
 import { ConfigValuesProvider } from '@/contexts/ConfigValuesContext';
 import { ConfigContractContext } from '@/contexts/ContractContext';
 import { RowFilterContext } from '@/contexts/RowFilterContext';
-import { BUNDLED_CONFIG_CONTRACT } from '@/constants';
+import { BUNDLED_CONFIG_CONTRACT, configSchema } from '@/constants';
 
 const TREE = extractSchemaTree(configSchema as t.ZodSchemaLike);
 const SCHEMA_PATHS = getSchemaPathSet();
@@ -40,6 +39,8 @@ interface SectionSetup {
   /** Base admin overrides. */
   overrides?: t.ConfigRecord;
   tombstones?: string[];
+  /** The profile being edited, instead of Base. */
+  scope?: t.ScopeLayer;
   edited?: t.FlatConfigMap;
   visibility?: Record<string, t.VisibilityEdit>;
   /** Data paths the tab filter matches. */
@@ -66,7 +67,7 @@ function withoutKey<T>(record: Record<string, T>, key: string): Record<string, T
  */
 export function renderSection(Component: ComponentType<t.FieldRendererProps>, setup: SectionSetup) {
   const { section, yaml = {}, overrides = {}, tombstones = [] } = setup;
-  const layers = createBaseLayers(
+  const base = createBaseLayers(
     {
       config: mergeScopeLayer(yaml, overrides),
       yamlConfig: yaml,
@@ -77,6 +78,7 @@ export function renderSection(Component: ComponentType<t.FieldRendererProps>, se
     },
     SCHEMA_PATHS,
   );
+  const layers = setup.scope ? { ...base, scope: setup.scope } : base;
   const spies = {
     onChange: vi.fn(),
     onResetField: vi.fn(),
@@ -108,7 +110,7 @@ export function renderSection(Component: ComponentType<t.FieldRendererProps>, se
         configValues: layers.effective,
         editedValues: edited,
         schemaDefaults: layers.schemaDefaults,
-        isEditingScope: false,
+        isEditingScope: setup.scope !== undefined,
         layers,
         visibilityEdits: visibility,
       }),

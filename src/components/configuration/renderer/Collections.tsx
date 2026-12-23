@@ -5,18 +5,24 @@ import { ArrayObjectField } from '../fields/ArrayObjectField';
 import { renderCollectionEntryFields } from './InlineField';
 import { DecorativeIcon } from '@/components/shared';
 import { NestedGroup } from './NestedGroup';
+import { AGENT_CATEGORY_LIST_PATH } from '@/constants';
 import { useLocalize } from '@/hooks';
 
 /** Order matters for these lists (menu order, first-match fallbacks), so their cards can be moved. */
-const REORDERABLE_PATHS: ReadonlySet<string> = new Set(['modelSpecs.list']);
+const REORDERABLE_PATHS: ReadonlySet<string> = new Set([
+  'modelSpecs.list',
+  AGENT_CATEGORY_LIST_PATH,
+]);
 
 /**
  * D2: a list LibreChat replaces whole (model specs) that the open target
  * stores: from the first edit it no longer follows librechat.yaml (or, in a
- * profile, Base). Says so and offers to revert the whole list.
+ * profile, Base). Says so and offers to revert the whole list. `pending`: a
+ * profile's first edit of the list, before it is saved.
  */
-export function ListOwnershipNotice({ isScope, onRevert }: t.ListOwnershipNoticeProps) {
+export function ListOwnershipNotice({ isScope, pending, onRevert }: t.ListOwnershipNoticeProps) {
   const localize = useLocalize();
+  const ownedKey = isScope ? 'com_config_list_owned_scope' : 'com_config_list_owned';
   return (
     <div className="settings-banner mb-3" role="note">
       <span className="settings-banner-icon">
@@ -24,7 +30,7 @@ export function ListOwnershipNotice({ isScope, onRevert }: t.ListOwnershipNotice
       </span>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
         <p className="m-0 min-w-0 flex-[1_1_15rem]">
-          {localize(isScope ? 'com_config_list_owned_scope' : 'com_config_list_owned')}
+          {localize(pending ? 'com_config_review_warning_ownership_scope' : ownedKey)}
         </p>
         {onRevert && (
           <button type="button" className="settings-row-action shrink-0" onClick={onRevert}>

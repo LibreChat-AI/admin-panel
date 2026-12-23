@@ -1,8 +1,7 @@
-import { configSchema } from 'librechat-data-provider';
 import type { core } from 'zod';
 import type * as t from '@/types';
 import { schemaType, unwrapSchema, resolveSubSchema } from './schema';
-import { AZURE_GROUPS_PATH } from '@/constants';
+import { AZURE_GROUPS_PATH, configSchema } from '@/constants';
 import { getEntryKey } from './collections';
 import { isConfigRecord } from './format';
 
@@ -137,6 +136,7 @@ const ISSUE_MESSAGES: Readonly<Record<string, string>> = {
   too_big_length: 'must be at most {{maximum}} characters',
   too_big_items: 'must have at most {{maximum}} items',
   union_dropped_key: "isn't valid for this kind of value",
+  category_duplicate: 'is already used by category {{position}}',
   duplicate_merge_key: 'repeats a name another entry already uses',
   entry_key_unaddressable:
     'is named "{{name}}", which LibreChat could not remove or hide later: use at most {{max}} characters, not starting with $ or __, and not constructor or prototype',
@@ -171,6 +171,7 @@ const ISSUE_MESSAGES: Readonly<Record<string, string>> = {
     'is a public IP address: enter a private address, or a hostname that resolves to one',
   custom_private_address:
     'is a private address: use a public one, or ask the operator to add {{address}} to endpoints.allowedAddresses in librechat.yaml',
+  custom_reserved_category: 'is a name LibreChat uses itself: enter another one',
   custom_unlisted_code_environment:
     'is not the address of a code environment in librechat.yaml: ask the operator to add this environment to endpoints.agents.statefulCodeSessions.environments there',
   secret_reentry_required:
@@ -383,6 +384,9 @@ function classifySchemaIssue(
   issue: core.$ZodIssue,
   schema: t.ZodSchemaLike | undefined,
 ): { code: string; params: Record<string, string | number> } {
+  if (issue.code === 'custom' && issue.params?.reason === 'reserved_category') {
+    return { code: 'custom_reserved_category', params: {} };
+  }
   const contract = toContractIssue(issue, schema);
   return classifyContractIssue(contract.code, contract.params);
 }
