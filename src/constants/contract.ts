@@ -1,5 +1,4 @@
 import {
-  configSchema,
   PERMISSION_SUB_KEYS,
   INTERFACE_PERMISSION_FIELDS,
   BASE_PRINCIPAL_CONFIG_SECTIONS,
@@ -14,6 +13,7 @@ import {
   BUNDLED_DEPLOYMENT_ONLY_PATHS,
 } from './config';
 import { KEYED_COLLECTIONS } from './collections';
+import { configSchema } from './schema';
 
 /** Every flag of the admin config contract the panel reads. */
 export const CONFIG_FEATURE_FLAGS: readonly t.ConfigFeatureFlag[] = [
@@ -47,6 +47,7 @@ export const CONFIG_FEATURE_FLAGS: readonly t.ConfigFeatureFlag[] = [
   'customParamsExpansion',
   'specInterfaceRederive',
   'endpointRederive',
+  'agentCategories',
 ];
 
 /** A server without the meta route (or one that leaves a flag out) has none of these behaviours. */

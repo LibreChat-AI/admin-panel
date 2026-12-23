@@ -1,7 +1,11 @@
-import { configSchema } from 'librechat-data-provider';
 import type * as t from '@/types';
 import { schemaType, isUnionSchema, resolveSubSchema, unwrapSchema } from './schema';
-import { APP_SERVICE_KEY_ALIASES, BUNDLED_CONFIG_FEATURES } from '@/constants';
+import {
+  configSchema,
+  AGENT_CATEGORIES_PATH,
+  APP_SERVICE_KEY_ALIASES,
+  BUNDLED_CONFIG_FEATURES,
+} from '@/constants';
 import { hasDottedKey, isConfigRecord } from './format';
 import { isUnsafeConfigKey } from './keys';
 
@@ -137,12 +141,19 @@ export function flattenImport(
   };
 }
 
-/** Leaf paths of an imported YAML the bundled config schema does not describe (aliases resolved). */
+/** Whether the bundled schema describes `path`, and the server has the setting (`agentCategories`). */
+export function isKnownSetting(path: string, features: t.ConfigFeatures): boolean {
+  const isCategories = `${path}.`.startsWith(`${AGENT_CATEGORIES_PATH}.`);
+  if (isCategories && !features.agentCategories) return false;
+  return resolveSubSchema(configSchema as t.ZodSchemaLike, path.split('.')) != null;
+}
+
+/** Leaf paths of an imported YAML that are no known setting (`isKnownSetting`, aliases resolved). */
 export function findUnknownImportPaths(
   appConfig: t.ConfigRecord,
   features: t.ConfigFeatures = BUNDLED_CONFIG_FEATURES,
 ): string[] {
   return Object.keys(flattenImport(appConfig, features).leaves).filter(
-    (path) => resolveSubSchema(configSchema as t.ZodSchemaLike, path.split('.')) == null,
+    (path) => !isKnownSetting(path, features),
   );
 }

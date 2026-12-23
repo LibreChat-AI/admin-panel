@@ -36,7 +36,8 @@ export type ConfigFeatureFlag =
   | 'azureGroupMergeKey'
   | 'customParamsExpansion'
   | 'specInterfaceRederive'
-  | 'endpointRederive';
+  | 'endpointRederive'
+  | 'agentCategories';
 
 /** Which admin config behaviours the server has; a flag it does not report is `false`. */
 export type ConfigFeatures = Readonly<Record<ConfigFeatureFlag, boolean>>;

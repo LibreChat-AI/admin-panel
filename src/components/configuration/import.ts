@@ -1,10 +1,10 @@
-import { configSchema, isProcessMCPServerConfig } from 'librechat-data-provider';
+import { isProcessMCPServerConfig } from 'librechat-data-provider';
 import type * as t from '@/types';
 import {
   flattenImport,
+  isKnownSetting,
   findUnsafeKeys,
   isConfigRecord,
-  resolveSubSchema,
   scopeGateSkipReason,
   getWriteSkipReason,
   findYamlManagedValues,
@@ -116,7 +116,7 @@ function skipReasonOf(
  * (role permissions, librechat.yaml-only and base-only sections, sections a
  * profile can't set, keys the admin API can't store, process-backed MCP
  * servers, empty values). Leaves
- * the bundled schema does not describe are imported as-is and flagged.
+ * neither the bundled schema nor the server knows are imported as-is and flagged.
  */
 export function planImport(
   appConfig: t.ConfigRecord,
@@ -144,9 +144,7 @@ export function planImport(
       skipped.push({ fieldPath: entry.fieldPath, reason });
       continue;
     }
-    if (resolveSubSchema(configSchema as t.ZodSchemaLike, entry.fieldPath.split('.')) == null) {
-      unknown.add(entry.fieldPath);
-    }
+    if (!isKnownSetting(entry.fieldPath, features)) unknown.add(entry.fieldPath);
     entries.push(entry);
   }
 

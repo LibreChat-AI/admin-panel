@@ -1673,6 +1673,11 @@ body > div:has(+ .modal-frost) {
   --settings-indent: calc(var(--settings-nest-step) * 4);
 }
 
+/* A deep list's cards are indented by their group already; its rows need the width on phones. */
+.settings-group .settings-group .settings-group [data-entry-card] {
+  --settings-indent: 0px;
+}
+
 .settings-group-header {
   display: flex;
   align-items: center;
