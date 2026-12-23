@@ -31,6 +31,15 @@ describe('toSafeRedirect', () => {
     expect(toSafeRedirect('/')).toBe('/');
   });
 
+  it.each(['\0', '\t', '\n', '\r', '\x1f', '\x7f', '\x85'])(
+    'rejects a return path containing the control character %j',
+    (control) => {
+      expect(toSafeRedirect(`/config${control}uration`)).toBe('/');
+      expect(toSafeRedirect(`/configuration?tab=${control}system`)).toBe('/');
+      expect(toSafeRedirect(`/configuration#${control}balance`)).toBe('/');
+    },
+  );
+
   it.each(['%0A', '%0D', '%09'])(
     'rejects an external redirect hidden by %s in the login query',
     (control) => {
