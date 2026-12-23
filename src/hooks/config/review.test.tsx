@@ -1605,6 +1605,40 @@ describe('agent categories', () => {
     });
   });
 
+  it.each([
+    ['removing the first', (twins: t.ConfigRecord[]) => [twins[1]]],
+    ['removing the second', (twins: t.ConfigRecord[]) => [twins[0]]],
+    ['renaming the second', (twins: t.ConfigRecord[]) => [twins[0], { value: 'learning' }]],
+  ])('saves %s of two categories with one value', async (_case, change) => {
+    const twins = [education, { ...education, label: 'Learning' }];
+    const { result } = renderList([...twins, legal]);
+    const next = [...change(twins), legal];
+    act(() => result.current.edits.handleFieldChange(LIST, next));
+    expect(reviewRows(result.current.review)).not.toHaveLength(0);
+    const applyMock = vi.mocked(applyConfigChangesFn);
+    applyMock.mockResolvedValue({
+      applied: 1,
+      failed: [],
+      warnings: [],
+      issues: [],
+      skipped: [],
+      reported: [],
+    });
+    act(() => result.current.save.openReview());
+    await act(() => result.current.review.confirm());
+    expect(applyMock).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({ ops: [{ op: 'set', path: LIST, value: next }] }),
+    });
+  });
+
+  it('refuses more categories than LibreChat takes', () => {
+    const full = Array.from({ length: 100 }, (_, i) => ({ value: `team-${i}` }));
+    const { result } = renderList(full);
+    act(() => result.current.edits.handleFieldChange(LIST, [...full, legal]));
+    expect(result.current.save.fieldErrors[LIST]).toContain('must have at most 100 items');
+    expect(result.current.review.blocked).toBe(true);
+  });
+
   it('does not block another edit over duplicates librechat.yaml already has', () => {
     const { result } = renderList([education, { value: 'Education' }, legal]);
     act(() => result.current.edits.handleFieldChange(`${LIST}.2`, { ...legal, label: 'Law' }));

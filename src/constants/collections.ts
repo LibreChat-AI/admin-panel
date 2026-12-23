@@ -30,7 +30,7 @@ export const KEYED_COLLECTIONS: ReadonlyMap<string, t.KeyedCollection> = new Map
         reservedNames: RESERVED_ENDPOINT_NAMES,
       },
       { path: 'modelSpecs.list', key: 'name', merge: 'replace' },
-      { path: AGENT_CATEGORY_LIST_PATH, key: 'value', merge: 'replace' },
+      { path: AGENT_CATEGORY_LIST_PATH, key: 'value', merge: 'replace', allowsRepeats: true },
       {
         path: AZURE_GROUPS_PATH,
         key: 'group',

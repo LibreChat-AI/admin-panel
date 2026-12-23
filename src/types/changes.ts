@@ -456,6 +456,11 @@ export interface KeyedCollection {
    * (`keyedTombstones`) names the entries of such a list.
    */
   gate?: (features: ConfigFeatures) => boolean;
+  /**
+   * LibreChat accepts a `replace` list whose entries repeat a key. The panel
+   * then saves the list as one value: an op by key could reach the wrong entry.
+   */
+  allowsRepeats?: boolean;
 }
 
 /**
