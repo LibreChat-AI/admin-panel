@@ -24,7 +24,7 @@ export function GrantManagementTab() {
   const { message: announcement, announce } = useAnnouncement();
   const rowButtons = useRef<Map<string, HTMLButtonElement>>(new Map());
 
-  const { data: grants = [], isLoading: grantsLoading } = useQuery(allGrantsQueryOptions);
+  const { data: grants = [], isLoading, isLoadingError } = useQuery(allGrantsQueryOptions);
   const { data: roles = [] } = useQuery(allRolesQueryOptions);
 
   const roleNames = useMemo(() => buildRoleNames(roles), [roles]);
@@ -54,8 +54,12 @@ export function GrantManagementTab() {
     }
   };
 
-  if (grantsLoading) {
+  if (isLoading) {
     return <LoadingState />;
+  }
+
+  if (isLoadingError) {
+    return <EmptyState message={localize('com_cap_load_error')} />;
   }
 
   return (
