@@ -5,6 +5,7 @@ import type { AdminUserSearchResult } from '@librechat/data-schemas';
 import type * as t from '@/types';
 import { DIALOG_CLOSERS, expectFocusBack, openFrom, renderWithOpener } from '@/test/focus';
 import { addRoleMemberFn, createRoleFn, updateRolePermissionsFn } from '@/server';
+import '@/test/page';
 import { CreateRoleDialog } from '../CreateRoleDialog';
 
 const USERS: AdminUserSearchResult[] = [
@@ -44,11 +45,10 @@ vi.mock('@/components/shared', async (importOriginal) => ({
   ),
 }));
 
-vi.mock('../RolePermissionsPanel', () => ({ RolePermissionsPanel: () => null }));
-
 vi.mock('@/server', () => ({
   availableScopesOptions: { queryKey: ['availableScopes'], queryFn: async () => [] },
   createRoleFn: vi.fn(),
+  updateRoleFn: vi.fn(),
   addRoleMemberFn: vi.fn(),
   updateRolePermissionsFn: vi.fn(),
 }));
@@ -78,6 +78,63 @@ describe('CreateRoleDialog save', () => {
       expect(queryClient.getQueryState(['configPreview', 'user', 'u1'])?.isInvalidated).toBe(true),
     );
     expect(queryClient.getQueryState(['roles', 'all'])?.isInvalidated).toBe(true);
+  });
+});
+
+const turnOnAgentShare = () => {
+  fireEvent.click(screen.getByRole('button', { name: /com_perm_type_AGENTS/ }));
+  fireEvent.click(
+    screen.getByRole('switch', { name: 'com_perm_type_AGENTS: com_perm_SHARE', hidden: true }),
+  );
+};
+
+/** As LibreChat does: a sharing scope whose lookup is sent as off is refused. */
+const savePermissions = async ({
+  data,
+}: {
+  data: { permissions: t.PermissionChanges };
+}): Promise<{ role: t.Role }> => {
+  const { AGENTS, PEOPLE_PICKER } = data.permissions;
+  if (AGENTS?.SHARE && PEOPLE_PICKER?.VIEW_USERS === false) throw new Error('lookup required');
+  return { role };
+};
+
+async function renderCreate(onClose: () => void) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CreateRoleDialog open onClose={onClose} />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(await screen.findByLabelText('com_access_col_name'), {
+    target: { value: 'WRITERS' },
+  });
+}
+
+describe('CreateRoleDialog permissions', () => {
+  it('creates a role that shares, without refusing the lookup it needs', async () => {
+    vi.mocked(createRoleFn).mockResolvedValue({ role });
+    vi.mocked(updateRolePermissionsFn).mockImplementation(savePermissions);
+    const onClose = vi.fn();
+    await renderCreate(onClose);
+    turnOnAgentShare();
+    fireEvent.click(screen.getByRole('button', { name: 'com_access_create_role' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('finishes a role whose permissions failed without creating it again', async () => {
+    vi.mocked(createRoleFn)
+      .mockReset()
+      .mockResolvedValueOnce({ role })
+      .mockRejectedValue(new Error('Role "WRITERS" already exists'));
+    vi.mocked(updateRolePermissionsFn)
+      .mockReset()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockImplementation(savePermissions);
+    const onClose = vi.fn();
+    await renderCreate(onClose);
+    fireEvent.click(screen.getByRole('button', { name: 'com_access_create_role' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'com_ui_save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });
 

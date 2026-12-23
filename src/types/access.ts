@@ -40,6 +40,18 @@ export interface CreateRoleDialogProps {
   onClose: () => void;
 }
 
+/** A role the create dialog has made, as last saved: its id follows its name. */
+export interface CreatedRole {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface CreateRoleSubmit {
+  name: string;
+  existing: CreatedRole | null;
+}
+
 export interface EditGroupDialogProps {
   group: AdminGroup | null;
   canManage: boolean;
