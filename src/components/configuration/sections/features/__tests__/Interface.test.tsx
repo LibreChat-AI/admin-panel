@@ -144,6 +144,20 @@ describe('Agent categories', () => {
     expect(onChange).toHaveBeenLastCalledWith(LIST, [education, twin]);
   });
 
+  it('keeps Undo for each of two removed categories with one value', () => {
+    const twin = { value: 'education', label: 'Learning' };
+    const { onChange } = renderSection(InterfaceRenderer, {
+      section: 'interface',
+      yaml: withList([education, twin]),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Education' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Learning' }));
+    fireEvent.click(screen.getByRole('button', { name: /Undo.*Learning/ }));
+    expect(onChange).toHaveBeenLastCalledWith(LIST, [twin]);
+    fireEvent.click(screen.getByRole('button', { name: /Undo.*Education/ }));
+    expect(onChange).toHaveBeenLastCalledWith(LIST, [education, twin]);
+  });
+
   it('says that a list edited in a profile replaces the whole Base list', () => {
     const notice = /replaces the whole list these users inherit from Base/;
     renderSection(InterfaceRenderer, {

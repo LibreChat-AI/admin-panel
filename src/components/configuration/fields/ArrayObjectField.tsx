@@ -52,7 +52,9 @@ export function ArrayObjectField({
   itemsRef.current = items;
   const keys = useListKeys({ items, identity: identityOf, prefix: `${id}-entry` });
   const [newKeys, setNewKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const [removed, setRemoved] = useState<Array<t.PendingRemoval<string> & { focus: boolean }>>([]);
+  const [removed, setRemoved] = useState<
+    Array<t.PendingRemoval<string> & { focus: boolean; total: number }>
+  >([]);
   const prevRef = useRef({ length: items.length, session: editSessionId, keys });
   const undoingRef = useRef(false);
   const undoFocusRef = useRef<{ item: t.ConfigValue } | null>(null);
@@ -62,11 +64,15 @@ export function ArrayObjectField({
     direction: 'up' | 'down';
   } | null>(null);
 
+  /** How many entries, listed or pending deletion, have this identity (more than one when a list repeats a key). */
+  const countOf = (identity: string): number =>
+    [...items, ...removed.map((ghost) => ghost.value)].filter(
+      (item) => identityOf(item) === identity,
+    ).length;
   /** Entries back in the list (Undo, a removal reverted from the review) are no longer pending deletion. */
-  const liveIdentities = new Set(items.map(identityOf));
   const restored = removed.filter((ghost) => {
     const identity = identityOf(ghost.value);
-    return identity != null && liveIdentities.has(identity);
+    return identity != null && countOf(identity) > ghost.total;
   });
   if (restored.length > 0) {
     setRemoved((list) => list.filter((ghost) => !restored.includes(ghost)));
@@ -113,6 +119,7 @@ export function ArrayObjectField({
 
   const handleRemove = (index: number, focus: boolean) => {
     const current = itemsRef.current;
+    const identity = identityOf(current[index]);
     setRemoved((list) => [
       ...list,
       {
@@ -121,6 +128,7 @@ export function ArrayObjectField({
         value: current[index],
         label: titleOf(current[index], index),
         focus,
+        total: identity == null ? 1 : countOf(identity),
       },
     ]);
     onChange(current.filter((_, i) => i !== index));
@@ -153,11 +161,13 @@ export function ArrayObjectField({
     const undone = undoFocusRef.current;
     if (!undone) return;
     const restoredItem = undone.item;
-    const index = items.findIndex(
-      (item) =>
-        item === restoredItem ||
-        (identityOf(item) != null && identityOf(item) === identityOf(restoredItem)),
-    );
+    const exact = items.indexOf(restoredItem);
+    const index =
+      exact >= 0
+        ? exact
+        : items.findIndex(
+            (item) => identityOf(item) != null && identityOf(item) === identityOf(restoredItem),
+          );
     if (index < 0) return;
     undoFocusRef.current = null;
     const cardId = entryCardId(index);
