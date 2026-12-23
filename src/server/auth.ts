@@ -337,6 +337,37 @@ export const requireAuthFn = createServerFn({ method: 'GET' })
 
 const logoutResponseSchema = z.object({ redirect: z.string().optional() });
 
+/**
+ * Signs the session out of LibreChat, which finds a password session by its
+ * refresh token. An expired bearer is renewed first, or LibreChat would refuse
+ * the sign-out and keep the session. Returns where to go next, if anywhere.
+ */
+async function signOutUpstream(
+  token: string,
+  { refreshToken, tokenProvider, user }: t.SessionData,
+): Promise<string | undefined> {
+  const isPasswordSession = !tokenProvider || tokenProvider === 'librechat';
+  const sessionToken = isPasswordSession ? refreshToken : undefined;
+  const signOut = (bearer: string, refresh?: string) =>
+    fetch(`${getServerApiUrl()}/api/auth/logout`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${bearer}`,
+        ...(refresh ? { Cookie: `refreshToken=${refresh}` } : {}),
+      },
+    });
+
+  let response = await signOut(token, sessionToken);
+  if (response.status === 401 && sessionToken) {
+    const refreshed = await refreshAdminTokenDeduped(sessionToken, tokenProvider, user?.id);
+    if (!refreshed) return undefined;
+    response = await signOut(refreshed.token, refreshed.refreshToken ?? sessionToken);
+  }
+  if (!response.ok) console.warn(`[adminLogout] LibreChat answered ${response.status}`);
+  const parsed = logoutResponseSchema.safeParse(await response.json().catch(() => ({})));
+  return parsed.success ? parsed.data.redirect : undefined;
+}
+
 export const adminLogoutFn = createServerFn({ method: 'POST' }).handler(async () => {
   try {
     const session = await useAppSession();
@@ -345,14 +376,7 @@ export const adminLogoutFn = createServerFn({ method: 'POST' }).handler(async ()
     let redirect: string | undefined;
     if (token) {
       try {
-        const response = await fetch(`${getServerApiUrl()}/api/auth/logout`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const parsed = logoutResponseSchema.safeParse(await response.json().catch(() => ({})));
-        if (parsed.success) {
-          redirect = parsed.data.redirect;
-        }
+        redirect = await signOutUpstream(token, session.data);
       } catch {
         // Ignore remote logout errors
       }

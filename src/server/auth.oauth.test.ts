@@ -58,6 +58,16 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+});
+
+/** Forgets the renewals a test made, so the next one can reuse its tokens. */
+afterEach(() => {
+  vi.runAllTimers();
+  vi.useRealTimers();
+});
+
 describe('adminLoginFn', () => {
   beforeEach(() => {
     fetchMock.mockReset();
@@ -1132,4 +1142,63 @@ describe('adminLogoutFn during a session-check failure', () => {
       expect(fetchMock.mock.calls[0][0]).toBe('http://librechat.test/api/auth/logout');
     },
   );
+});
+
+describe('adminLogoutFn of a password session', () => {
+  const headersOf = (call: number) =>
+    (fetchMock.mock.calls[call][1] as RequestInit).headers as Record<string, string>;
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    updateSession.mockReset().mockImplementation(async (next) => {
+      Object.assign(sessionState.data, next);
+    });
+    sessionState.data = {
+      token: 'jwt-1',
+      refreshToken: 'signout-rt1',
+      tokenProvider: 'librechat',
+      user: { id: 'signout-user' },
+    };
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  it('names the session to end', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, {}));
+    await adminLogoutFn();
+    expect(headersOf(0)).toEqual({
+      Authorization: 'Bearer jwt-1',
+      Cookie: 'refreshToken=signout-rt1',
+    });
+  });
+
+  it('renews an expired bearer first, then ends the renewed session', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(401, {}))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ token: 'jwt-2' }), {
+          headers: { 'Set-Cookie': 'refreshToken=signout-rt2; Path=/; HttpOnly' },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(200, {}));
+
+    expect(await adminLogoutFn()).toEqual({ error: false, redirect: undefined });
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'http://librechat.test/api/auth/logout',
+      'http://librechat.test/api/auth/refresh',
+      'http://librechat.test/api/auth/logout',
+    ]);
+    expect(headersOf(2)).toEqual({
+      Authorization: 'Bearer jwt-2',
+      Cookie: 'refreshToken=signout-rt2',
+    });
+    expect(sessionState.data.token).toBeUndefined();
+  });
+
+  it('signs an SSO session out with its bearer alone', async () => {
+    sessionState.data.tokenProvider = 'openid';
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { redirect: 'https://idp.test/logout' }));
+    expect(await adminLogoutFn()).toEqual({ error: false, redirect: 'https://idp.test/logout' });
+    expect(headersOf(0)).toEqual({ Authorization: 'Bearer jwt-1' });
+  });
 });

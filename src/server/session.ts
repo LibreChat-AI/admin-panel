@@ -15,10 +15,15 @@ const SESSION_COOKIE_NAME = 'admin-session';
 const SESSION_COOKIE_MAX_AGE_S = 60 * 60 * 24 * 7;
 
 /**
- * Iron's defaults with `JSON.stringify`, exactly as h3 sealed sessions. The
- * seal carries no TTL: the cookie's sliding `Max-Age` is what expires it.
+ * Iron's defaults with `JSON.stringify`, as h3 sealed sessions, plus the
+ * cookie's sliding `Max-Age` as the seal's own lifetime. Seals issued without
+ * one still open, and an earlier version of the panel opens these.
  */
-const SEAL_OPTIONS = { ...defaults, encode: JSON.stringify };
+const SEAL_OPTIONS = {
+  ...defaults,
+  encode: JSON.stringify,
+  ttl: SESSION_COOKIE_MAX_AGE_S * 1000,
+};
 
 const sessionRecordSchema = z.object({
   id: z.string().min(1),
