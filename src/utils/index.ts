@@ -19,6 +19,7 @@ export * from './keyed';
 export * from './keys';
 export * from './layers';
 export * from './leaves';
+export * from './lookups';
 export * from './mime';
 export * from './navigation';
 export * from './pages';
