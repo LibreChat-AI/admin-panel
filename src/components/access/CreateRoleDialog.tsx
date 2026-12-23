@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, Dialog, Tabs } from '@clickhouse/click-ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AdminUserSearchResult } from '@librechat/data-schemas';
 import type * as t from '@/types';
-import { addRoleMemberFn, createRoleFn, updateRolePermissionsFn } from '@/server';
+import { addRoleMemberFn, createRoleFn, updateRoleFn, updateRolePermissionsFn } from '@/server';
 import { SelectedMemberList, UserSearchInline } from '@/components/shared';
 import { useLocalize, useReturnFocus, useRefreshScopes } from '@/hooks';
 import { RolePermissionsPanel } from './RolePermissionsPanel';
-import { cn, notifySuccess, notifyError } from '@/utils';
+import { cn, notifyError, notifySuccess, newRolePermissions, withPermissionChanges } from '@/utils';
 import { defaultPermissions } from '@/constants';
 
 export function CreateRoleDialog({ open, onClose }: t.CreateRoleDialogProps) {
@@ -21,8 +21,16 @@ export function CreateRoleDialog({ open, onClose }: t.CreateRoleDialogProps) {
   const [permissions, setPermissions] = useState<t.RolePermissions>(defaultPermissions);
   const [selectedUsers, setSelectedUsers] = useState<AdminUserSearchResult[]>([]);
   const [error, setError] = useState('');
+  /** The role once created: a later step of the save may fail, and the next attempt continues it. */
+  const [created, setCreated] = useState<t.CreatedRole | null>(null);
+  const [savedPermissions, setSavedPermissions] = useState<t.RolePermissions | null>(null);
+  /** Counts closes, so a save still running cannot hand its role to the next draft. */
+  const draft = useRef(0);
 
   const resetAndClose = () => {
+    draft.current += 1;
+    setCreated(null);
+    setSavedPermissions(null);
     setName('');
     setDescription('');
     setPermissions(defaultPermissions());
@@ -33,22 +41,70 @@ export function CreateRoleDialog({ open, onClose }: t.CreateRoleDialogProps) {
   };
 
   const mutation = useMutation({
-    mutationFn: async ({ name: submittedName }: { name: string }) => {
-      const { role } = await createRoleFn({ data: { name: submittedName, description } });
-      await updateRolePermissionsFn({ data: { id: role.id, permissions } });
-      for (const user of selectedUsers) {
-        await addRoleMemberFn({ data: { roleId: role.id, userId: user.id } });
+    mutationFn: async ({ name: submittedName, existing }: t.CreateRoleSubmit) => {
+      const opened = draft.current;
+      const isCurrent = () => draft.current === opened;
+      let roleId = existing?.id ?? '';
+      if (!existing) {
+        const { role } = await createRoleFn({ data: { name: submittedName, description } });
+        roleId = role.id;
+        notifySuccess(localize('com_toast_role_created', { name: submittedName }));
+      } else if (existing.name !== submittedName || existing.description !== description) {
+        const { role } = await updateRoleFn({
+          data: { id: existing.id, name: submittedName, description },
+        });
+        roleId = role.id;
+      }
+      if (isCurrent()) setCreated({ id: roleId, name: submittedName, description });
+
+      const changes = newRolePermissions(permissions, savedPermissions);
+      if (Object.keys(changes).length > 0) {
+        try {
+          const { role } = await updateRolePermissionsFn({
+            data: { id: roleId, permissions: changes },
+          });
+          if (isCurrent()) {
+            const stored = withPermissionChanges(permissions, role.permissions);
+            setPermissions(stored);
+            setSavedPermissions(stored);
+          }
+        } catch (err) {
+          throw new Error(
+            localize('com_access_details_saved_permissions_failed', {
+              error: err instanceof Error ? err.message : String(err),
+            }),
+          );
+        }
+      }
+
+      const memberResults = await Promise.allSettled(
+        selectedUsers.map((user) => addRoleMemberFn({ data: { roleId, userId: user.id } })),
+      );
+      const added = new Set(
+        selectedUsers.filter((_, i) => memberResults[i].status === 'fulfilled'),
+      );
+      const failedCount = selectedUsers.length - added.size;
+      if (failedCount > 0) {
+        if (isCurrent()) setSelectedUsers((prev) => prev.filter((user) => !added.has(user)));
+        throw new Error(
+          [
+            localize('com_access_details_saved'),
+            localize('com_access_permissions_saved'),
+            localize('com_access_member_ops_failed', { count: failedCount }),
+          ].join(', '),
+        );
       }
       return { name: submittedName };
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['roles'] });
+      queryClient.invalidateQueries({ queryKey: ['role'] });
       queryClient.invalidateQueries({ queryKey: ['roleMembers'] });
       queryClient.invalidateQueries({ queryKey: ['roleAssignments'] });
       void refreshScopes();
     },
-    onSuccess: (data) => {
-      notifySuccess(localize('com_toast_role_created', { name: data.name }));
+    onSuccess: (data, { existing }) => {
+      if (existing) notifySuccess(localize('com_toast_role_updated', { name: data.name }));
       resetAndClose();
     },
     onError: (err: Error) => notifyError(err.message),
@@ -61,7 +117,7 @@ export function CreateRoleDialog({ open, onClose }: t.CreateRoleDialogProps) {
       setActiveTab('details');
       return;
     }
-    mutation.mutate({ name });
+    mutation.mutate({ name, existing: created });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -201,7 +257,7 @@ export function CreateRoleDialog({ open, onClose }: t.CreateRoleDialogProps) {
             <Button
               htmlType="submit"
               type="primary"
-              label={localize('com_access_create_role')}
+              label={localize(created ? 'com_ui_save' : 'com_access_create_role')}
               disabled={!name.trim() || mutation.isPending}
             />
           </div>
