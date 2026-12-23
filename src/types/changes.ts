@@ -241,6 +241,8 @@ export interface ReportedIssueParams {
   reason?: string;
   /** The `host:port` a refused private address needs an exemption for (`private_address`). */
   address?: string;
+  /** The environment variable refused at its address (`env_destination_not_allowed`). */
+  variable?: string;
 }
 
 /** A rejected value the admin API reports: where, a stable code, and (`issueParams`) its bounds. */
