@@ -5,7 +5,7 @@ import { RowFilterContext } from '@/contexts/RowFilterContext';
 import { getEntryIdentity, getEntryTitle } from './entries';
 import { AddItemButton } from '@/components/shared';
 import { ObjectEntryCard } from './ObjectEntryCard';
-import { getEntryKey, getKeyedCollection, isRowVisible } from '@/utils';
+import { getEntryKey, getKeyedCollection, isConfigValueEqual, isRowVisible } from '@/utils';
 
 /**
  * List of object entries as cards. Add appends an entry and expands, scrolls
@@ -69,10 +69,21 @@ export function ArrayObjectField({
     [...items, ...removed.map((ghost) => ghost.value)].filter(
       (item) => identityOf(item) === identity,
     ).length;
-  /** Entries back in the list (Undo, a removal reverted from the review) are no longer pending deletion. */
+  /**
+   * Entries back in the list (Undo, a removal reverted from the review) are no
+   * longer pending deletion. Of several with one identity, only as many as
+   * came back, the ones equal to a listed entry first.
+   */
   const restored = removed.filter((ghost) => {
     const identity = identityOf(ghost.value);
-    return identity != null && countOf(identity) > ghost.total;
+    if (identity == null) return false;
+    const back = countOf(identity) - ghost.total;
+    if (back <= 0) return false;
+    const isListed = ({ value: entry }: t.PendingRemoval<string>): boolean =>
+      items.some((item) => isConfigValueEqual(item, entry));
+    const alike = removed.filter((other) => identityOf(other.value) === identity);
+    const ordered = [...alike.filter(isListed), ...alike.filter((other) => !isListed(other))];
+    return ordered.indexOf(ghost) < back;
   });
   if (restored.length > 0) {
     setRemoved((list) => list.filter((ghost) => !restored.includes(ghost)));

@@ -226,6 +226,18 @@ describe('ArrayObjectField', () => {
     );
   });
 
+  it('keeps the other deletion pending when one of two entries with one name comes back', () => {
+    const onEmit = vi.fn();
+    const tagged = { name: 'external', tag: 'kept' };
+    render(<StatefulList initial={[tagged, { name: 'external' }]} onEmit={onEmit} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'com_ui_delete external' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'com_ui_delete external' }));
+    fireEvent.click(screen.getByRole('button', { name: 'append externally' }));
+    fireEvent.click(screen.getByRole('button', { name: /com_config_ctl_entry_undo_a11y/ }));
+    expect(onEmit).toHaveBeenLastCalledWith([tagged, { name: 'external' }]);
+    expect(screen.queryByText('com_config_ctl_entry_pending_delete')).not.toBeInTheDocument();
+  });
+
   it('shows an empty state even when the add button lives elsewhere', () => {
     render(
       <ArrayObjectField
