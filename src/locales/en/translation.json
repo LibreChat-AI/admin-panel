@@ -3496,6 +3496,7 @@
   "com_auth_error_tenant_required": "This server hosts several organizations and could not tell which one you are signing in to. Sign in through your organization's admin address.",
   "com_auth_error_not_admin": "You do not have admin privileges",
   "com_auth_error_federated_login": "This account signs in through your identity provider, not with a password.",
+  "com_auth_error_email_login_disabled": "Email login is disabled. Sign in with another method or contact your administrator.",
   "com_auth_error_invalid_credentials": "Invalid email or password.",
   "com_auth_error_email_not_verified": "Email not verified. Verify your email address, then sign in again.",
   "com_auth_error_rate_limited": "Too many login attempts. Please try again later",
