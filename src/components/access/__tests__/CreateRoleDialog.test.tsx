@@ -27,11 +27,14 @@ vi.mock('@/hooks', async () => {
     await vi.importActual<typeof import('@/hooks/config/scope')>('@/hooks/config/scope');
   const { useReturnFocus } =
     await vi.importActual<typeof import('@/hooks/dialogs')>('@/hooks/dialogs');
+  const { useSharesWithGroups } =
+    await vi.importActual<typeof import('@/hooks/config/contract')>('@/hooks/config/contract');
   return {
     useLocalize: () => (key: string, options?: Record<string, string | number>) =>
       options ? `${key}(${Object.values(options).join(',')})` : key,
     useRefreshScopes,
     useReturnFocus,
+    useSharesWithGroups,
   };
 });
 

@@ -58,6 +58,18 @@ export const PERMISSION_TYPE_SCHEMA: Record<PermissionTypes, Permissions[]> = {
   [PermissionTypes.SCHEDULES]: [Permissions.USE, Permissions.CREATE],
 };
 
+/** The flag for sharing with groups and roles; the published librechat-data-provider lacks it. */
+export const SHARE_GROUPS = 'SHARE_GROUPS';
+
+/** The permission types LibreChat splits sharing for: `SHARE` covers people, `SHARE_GROUPS` groups and roles. */
+export const SHARE_GROUPS_TYPES: readonly PermissionTypes[] = [
+  PermissionTypes.PROMPTS,
+  PermissionTypes.AGENTS,
+  PermissionTypes.MCP_SERVERS,
+  PermissionTypes.REMOTE_AGENTS,
+  PermissionTypes.SKILLS,
+];
+
 export function defaultPermissions(): t.RolePermissions {
   const perms = {} as t.RolePermissions;
   for (const type of Object.values(PermissionTypes)) {
