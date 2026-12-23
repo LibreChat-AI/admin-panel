@@ -50,6 +50,8 @@ export interface CreatedRole {
 export interface CreateRoleSubmit {
   name: string;
   existing: CreatedRole | null;
+  /** The draft that submitted, so a save that ends after a close leaves the next one alone. */
+  opened: number;
 }
 
 export interface EditGroupDialogProps {
