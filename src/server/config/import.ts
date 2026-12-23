@@ -2,13 +2,44 @@ import { z } from 'zod';
 import yaml from 'js-yaml';
 import { configSchema } from 'librechat-data-provider';
 import { createServerFn } from '@tanstack/react-start';
+import { SystemCapabilities } from '@librechat/data-schemas/capabilities';
 import type { core } from 'zod';
 import type * as t from '@/types';
 import { isConfigRecord, findUnknownEnumValue, findUnknownImportPaths } from '@/utils';
+import { requireCapability } from '../capabilities';
+
+/** Longest YAML an import reads, and the most text its settings may hold. */
+const MAX_IMPORT_LENGTH = 3_000_000;
+/** Most values an import may hold; a large librechat.yaml has a few thousand. */
+const MAX_IMPORT_VALUES = 50_000;
+const TOO_LARGE_MESSAGE = 'This configuration is too large to import';
 
 /** Leaf paths of `raw` the bundled config schema does not describe (AppService aliases resolved). */
 export function findUnknownConfigPaths(raw: Record<string, t.ConfigValue>): string[] {
   return findUnknownImportPaths(raw);
+}
+
+/** Whether `root` holds more than an import may. A value shared through a YAML alias counts once per use. */
+function isTooLarge(root: t.ConfigValue): boolean {
+  const pending: t.ConfigValue[] = [root];
+  let values = 0;
+  let length = 0;
+  while (pending.length > 0) {
+    const value = pending.pop();
+    values += 1;
+    if (typeof value === 'string') length += value.length;
+    if (values + pending.length > MAX_IMPORT_VALUES || length > MAX_IMPORT_LENGTH) return true;
+    if (Array.isArray(value)) {
+      for (const item of value) pending.push(item);
+      continue;
+    }
+    if (value === undefined || !isConfigRecord(value)) continue;
+    for (const [key, child] of Object.entries(value)) {
+      length += key.length;
+      pending.push(child);
+    }
+  }
+  return false;
 }
 
 /** What a non-object value is, in Zod's words ("Expected object, received array"). */
@@ -85,6 +116,8 @@ export function parseConfigYaml(yamlContent: string): t.ImportParseResult {
     ...extra,
   });
 
+  if (yamlContent.length > MAX_IMPORT_LENGTH) return failure(TOO_LARGE_MESSAGE);
+
   let rawConfig: unknown;
   try {
     rawConfig = yaml.load(yamlContent, { schema: yaml.JSON_SCHEMA });
@@ -107,6 +140,8 @@ export function parseConfigYaml(yamlContent: string): t.ImportParseResult {
   }
 
   const appConfig = rawConfig as t.ConfigRecord;
+  if (isTooLarge(appConfig)) return failure(TOO_LARGE_MESSAGE);
+
   const { mcpServers, ...rest } = appConfig;
   const result = configSchema.safeParse({ ...rest, version: '1.0.0' }, { reportInput: true });
   const { errors, unknownEnumValues } = splitIssues(result.success ? [] : result.error.issues);
@@ -125,4 +160,7 @@ export function parseConfigYaml(yamlContent: string): t.ImportParseResult {
 
 export const parseImportedYaml = createServerFn({ method: 'POST' })
   .validator(z.object({ yamlContent: z.string() }))
-  .handler(async ({ data }) => parseConfigYaml(data.yamlContent));
+  .handler(async ({ data }) => {
+    await requireCapability(SystemCapabilities.MANAGE_CONFIGS);
+    return parseConfigYaml(data.yamlContent);
+  });
