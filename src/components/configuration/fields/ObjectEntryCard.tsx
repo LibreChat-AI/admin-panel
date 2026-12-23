@@ -316,12 +316,19 @@ export function ObjectEntryCard({
             ) : (
               <>
                 <span
-                  className="max-w-[60%] min-w-16 shrink truncate text-sm font-medium text-(--cui-color-text-default)"
-                  title={entryKey}
+                  className={cn(
+                    'flex min-w-16 shrink flex-wrap items-center gap-x-3 gap-y-0.5',
+                    isNew ? 'max-w-[75%]' : 'max-w-[60%]',
+                  )}
                 >
-                  {entryKey}
+                  <span
+                    className="max-w-full truncate text-sm font-medium text-(--cui-color-text-default)"
+                    title={entryKey}
+                  >
+                    {entryKey}
+                  </span>
+                  {newChip}
                 </span>
-                {newChip}
                 {markers && <EntryMarkerChips markers={markers} />}
                 {summaryNode && !isExpanded && (
                   <span
