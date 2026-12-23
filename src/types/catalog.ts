@@ -10,7 +10,8 @@ export type ConfigPrincipal = Pick<ConfigScope, 'principalType' | 'principalId'>
  * Why an endpoint of a scope's catalog is not served (`AdminCatalogEndpointReason`
  * of newer `@librechat/data-schemas`): `ENDPOINTS` leaves it out, a built-in
  * endpoint has no credentials in the environment, or a custom endpoint lacks
- * its API key, base URL or models. `unknown`: a reason a newer server adds.
+ * its API key, base URL or models, or was saved with a private address the
+ * server refuses. `unknown`: a reason a newer server adds.
  */
 export type CatalogEndpointReason =
   | 'not_listed'
@@ -18,6 +19,7 @@ export type CatalogEndpointReason =
   | 'missing_api_key'
   | 'missing_base_url'
   | 'missing_models'
+  | 'private_address'
   | 'unknown';
 
 /** One endpoint of a scope's catalog: whether its users are served it, why not, and the env names it reads. */

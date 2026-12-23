@@ -40,6 +40,7 @@ export const CATALOG_ENDPOINT_REASON_KEYS: Readonly<Record<t.CatalogEndpointReas
   missing_api_key: 'com_config_providers_reason_missing_api_key',
   missing_base_url: 'com_config_providers_reason_missing_base_url',
   missing_models: 'com_config_providers_reason_missing_models',
+  private_address: 'com_config_providers_reason_private_address',
   unknown: 'com_config_providers_status_disabled_desc',
 };
 

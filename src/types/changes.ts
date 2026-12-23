@@ -239,6 +239,8 @@ export interface ReportedIssueParams {
   multipleOf?: number;
   /** A refinement's stable reason (`missing_port`). */
   reason?: string;
+  /** The `host:port` a refused private address needs an exemption for (`private_address`). */
+  address?: string;
   /** The environment variable refused at its address (`env_destination_not_allowed`). */
   variable?: string;
 }
