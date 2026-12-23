@@ -20,8 +20,22 @@ import {
   SelectedMemberList,
   UserSearchInline,
 } from '@/components/shared';
-import { useLocalize, useReturnFocus, useRefreshScopes, useConfigFeatures } from '@/hooks';
-import { cn, notifyError, notifySuccess, changedPermissions, withPermissionChanges } from '@/utils';
+import {
+  cn,
+  notifyError,
+  notifySuccess,
+  withShareGroups,
+  changedPermissions,
+  withShownShareGroups,
+  withPermissionChanges,
+} from '@/utils';
+import {
+  useLocalize,
+  useReturnFocus,
+  useRefreshScopes,
+  useConfigFeatures,
+  useSharesWithGroups,
+} from '@/hooks';
 import { RolePermissionsPanel } from './RolePermissionsPanel';
 import { MemberList } from './MemberList';
 
@@ -47,6 +61,7 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
     enabled: !!role,
   });
 
+  const sharesWithGroups = useSharesWithGroups();
   const { roleRenameMovesProfile } = useConfigFeatures();
   const { data: scopes } = useQuery({ ...availableScopesOptions, enabled: !!role });
   const hasProfile =
@@ -69,11 +84,14 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
   const existingIds = [...members.map((m) => m.userId), ...pendingAdditions.map((u) => u.id)];
 
   const detailsDirty = name !== role?.name || description !== role?.description;
-  const savedPermissions = roleDetail.data?.permissions;
+  const storedPermissions = roleDetail.data?.permissions;
+  const savedPermissions =
+    storedPermissions && sharesWithGroups ? withShareGroups(storedPermissions) : storedPermissions;
   const permissions = savedPermissions && withPermissionChanges(savedPermissions, permissionEdits);
-  const permissionChanges = savedPermissions
-    ? changedPermissions(savedPermissions, permissionEdits)
-    : {};
+  const permissionChanges =
+    savedPermissions && permissions
+      ? withShownShareGroups(changedPermissions(savedPermissions, permissionEdits), permissions)
+      : {};
   const permissionsDirty = Object.keys(permissionChanges).length > 0;
   const membersDirty = pendingAdditions.length > 0 || pendingRemovals.length > 0;
 

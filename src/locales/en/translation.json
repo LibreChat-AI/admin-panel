@@ -3895,6 +3895,7 @@
   "com_perm_READ": "Read",
   "com_perm_READ_AUTHOR": "Read author",
   "com_perm_SHARE": "Share",
+  "com_perm_SHARE_GROUPS": "Share with groups and roles",
   "com_perm_OPT_OUT": "Opt out",
   "com_perm_VIEW_USERS": "View users",
   "com_perm_VIEW_GROUPS": "View groups",
