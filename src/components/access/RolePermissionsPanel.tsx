@@ -5,7 +5,7 @@ import type * as t from '@/types';
 import { SelectAllHeader } from '@/components/shared';
 import { PERMISSION_TYPE_SCHEMA } from '@/constants';
 import { useLocalize } from '@/hooks';
-import { cn } from '@/utils';
+import { cn, permissionFlags } from '@/utils';
 
 const PERMISSION_TYPE_ORDER: PermissionTypes[] = [
   PermissionTypes.PROMPTS,
@@ -57,7 +57,7 @@ export function RolePermissionsPanel({
 
   const handleToggleAll = (type: PermissionTypes, value: boolean) => {
     const updated = { ...permissions };
-    const perms = PERMISSION_TYPE_SCHEMA[type];
+    const perms = permissionFlags(type, permissions[type]);
     const section: Record<string, boolean> = {};
     for (const p of perms) section[p] = value;
     updated[type] = section;
@@ -71,8 +71,8 @@ export function RolePermissionsPanel({
       {/* Expandable permission cards */}
       <div className="flex flex-col gap-2">
         {multiPermTypes.map((type) => {
-          const perms = PERMISSION_TYPE_SCHEMA[type];
           const section = permissions[type] ?? {};
+          const perms = permissionFlags(type, section);
           const allEnabled = perms.every((p) => section[p] === true);
           const isOpen = !collapsed.has(type);
           const description = localize(descKey(type));
