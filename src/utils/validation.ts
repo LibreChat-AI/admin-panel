@@ -663,10 +663,11 @@ export function validateResolvableGroup(
 /**
  * Schema issues of a whole top-level section, so object refinements and
  * required siblings are checked (e.g. CloudFront's `invalidateOnDelete`
- * needs a domain), which per-field validation cannot see.
+ * needs a domain), which per-field validation cannot see. LibreChat sends
+ * `null` for a section nothing sets (`mcpServers`), which is as valid as none.
  */
 export function validateSection(section: string, value: t.ConfigValue): t.ConfigIssue[] {
-  if (value === undefined) return [];
+  if (value == null) return [];
   const shape = (configSchema as t.ZodSchemaLike).shape;
   return parseIssues(shape?.[section], value, section);
 }
