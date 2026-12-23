@@ -41,8 +41,7 @@ export function CreateRoleDialog({ open, onClose }: t.CreateRoleDialogProps) {
   };
 
   const mutation = useMutation({
-    mutationFn: async ({ name: submittedName, existing }: t.CreateRoleSubmit) => {
-      const opened = draft.current;
+    mutationFn: async ({ name: submittedName, existing, opened }: t.CreateRoleSubmit) => {
       const isCurrent = () => draft.current === opened;
       let roleId = existing?.id ?? '';
       if (!existing) {
@@ -103,9 +102,9 @@ export function CreateRoleDialog({ open, onClose }: t.CreateRoleDialogProps) {
       queryClient.invalidateQueries({ queryKey: ['roleAssignments'] });
       void refreshScopes();
     },
-    onSuccess: (data, { existing }) => {
+    onSuccess: (data, { existing, opened }) => {
       if (existing) notifySuccess(localize('com_toast_role_updated', { name: data.name }));
-      resetAndClose();
+      if (draft.current === opened) resetAndClose();
     },
     onError: (err: Error) => notifyError(err.message),
   });
@@ -117,7 +116,7 @@ export function CreateRoleDialog({ open, onClose }: t.CreateRoleDialogProps) {
       setActiveTab('details');
       return;
     }
-    mutation.mutate({ name, existing: created });
+    mutation.mutate({ name, existing: created, opened: draft.current });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
