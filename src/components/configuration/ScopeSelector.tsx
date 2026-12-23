@@ -45,6 +45,8 @@ const TYPE_LABEL_KEYS: Readonly<Record<string, string>> = {
 };
 
 const BASE_OPTION = 'base-configuration';
+const LIST_NAVIGATION_KEYS = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End']);
+const VIM_NAVIGATION_KEYS = new Set(['j', 'k', 'n', 'p']);
 
 function principalKey(type: PrincipalType, id: string): string {
   return `${type}:${id}`;
@@ -84,6 +86,7 @@ export function ScopeSelector({
   /** The profile option the user moved to; until then the open profile is highlighted. */
   const [highlight, setHighlight] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const navigatedProfiles = useRef(false);
   const returnFocus = useReturnFocus(open);
   const userFilter = useDebouncedFilter('', () => undefined);
   const userQuery = userFilter.debouncedValue.trim();
@@ -114,11 +117,27 @@ export function ScopeSelector({
   const clearUserFilter = userFilter.onChange;
 
   const handleSearchChange = useCallback((value: string) => {
+    navigatedProfiles.current = false;
     setSearch(value);
     if (listRef.current) listRef.current.scrollTop = 0;
   }, []);
 
+  function handleProfileSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+
+    const { key, ctrlKey } = event;
+    if (LIST_NAVIGATION_KEYS.has(key) || (ctrlKey && VIM_NAVIGATION_KEYS.has(key))) {
+      navigatedProfiles.current = true;
+    }
+
+    // cmdk highlights a row automatically. An empty search only acts on Enter after navigation.
+    if (key === 'Enter' && !event.currentTarget.value.trim() && !navigatedProfiles.current) {
+      event.preventDefault();
+    }
+  }
+
   const resetState = useCallback(() => {
+    navigatedProfiles.current = false;
     setShowCreate(false);
     setCreatingKey(null);
     setDeleteTarget(null);
@@ -441,6 +460,7 @@ export function ScopeSelector({
           autoFocus
           value={search}
           onValueChange={handleSearchChange}
+          onKeyDown={handleProfileSearchKeyDown}
           placeholder={localize('com_scope_search_profiles')}
           className="flex min-w-0 flex-1 bg-transparent py-3 text-sm text-(--cui-color-text-default) outline-none placeholder:text-(--cui-color-text-muted)"
         />
@@ -450,7 +470,10 @@ export function ScopeSelector({
             type="secondary"
             iconLeft="plus"
             label={localize('com_scope_create')}
-            onClick={() => setShowCreate(true)}
+            onClick={() => {
+              navigatedProfiles.current = false;
+              setShowCreate(true);
+            }}
             onKeyDown={keepEnter}
           />
         )}
