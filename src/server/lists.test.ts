@@ -18,12 +18,13 @@ vi.mock('@tanstack/react-start', () => ({
 }));
 
 import { allGroupsQueryOptions, getGroupsFn, MAX_SEARCH_LENGTH } from './groups';
+import { allGrantsQueryOptions } from './capabilities';
 import { allRolesQueryOptions } from './roles';
 
 const TOTAL = 250;
 
 /** A list endpoint holding `TOTAL` items that serves `limit`/`offset` pages of them. */
-function servePages(key: 'roles' | 'groups') {
+function servePages(key: 'roles' | 'groups' | 'grants') {
   apiFetchMock.mockImplementation(async (path: string) => {
     const params = new URL(path, 'http://admin.test').searchParams;
     const limit = Number(params.get('limit'));
@@ -40,6 +41,15 @@ function servePages(key: 'roles' | 'groups') {
 
 beforeEach(() => {
   apiFetchMock.mockReset();
+});
+
+describe('all-grants query', () => {
+  it('reads every page of grants, past the per-request cap', async () => {
+    servePages('grants');
+    const grants = await new QueryClient().query(allGrantsQueryOptions);
+    expect(grants).toHaveLength(TOTAL);
+    expect(grants.at(-1)?.id).toBe(`id${TOTAL - 1}`);
+  });
 });
 
 describe('all-principals queries', () => {

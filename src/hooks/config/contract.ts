@@ -15,6 +15,12 @@ export function useConfigFeatures(): t.ConfigFeatures {
   return useContext(ConfigContractContext).features;
 }
 
+/** Whether the connected server has a permission of its own for sharing with groups and roles. */
+export function useSharesWithGroups(): boolean {
+  const { source, rules } = useContext(ConfigContractContext);
+  return source === 'server' && rules.interface.permissionSubKeys.includes('shareGroups');
+}
+
 /** Where the panel may write on the connected server: read-only sections and librechat.yaml-only fields. */
 export function useConfigWriteRules(): t.ConfigWriteRules {
   return getWriteRules(useContext(ConfigContractContext));
