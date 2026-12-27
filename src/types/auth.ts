@@ -72,6 +72,7 @@ export type AuthErrorCode =
   | 'tenant_required'
   | 'not_admin'
   | 'federated_login'
+  | 'email_login_disabled'
   | 'invalid_credentials'
   | 'email_not_verified'
   | 'rate_limited'

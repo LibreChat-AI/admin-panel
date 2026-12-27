@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type * as t from '@/types';
 import { adminLoginFn, adminVerify2FAFn, ssoStartFn } from '@/server';
@@ -128,6 +128,18 @@ describe('AuthCard sign-in failures', () => {
     signIn();
 
     expect(await screen.findByText(localizeEn('com_auth_error_federated_login'))).toBeVisible();
+    expect(screen.queryByText(localizeEn('com_auth_error_not_admin'))).toBeNull();
+  });
+
+  it('tells the admin when email login is disabled instead of claiming missing privileges', async () => {
+    loginFn.mockResolvedValue({ error: true, code: 'email_login_disabled' });
+
+    renderCard({ providers: OPENID });
+    signIn();
+
+    expect(
+      await screen.findByText(localizeEn('com_auth_error_email_login_disabled')),
+    ).toBeVisible();
     expect(screen.queryByText(localizeEn('com_auth_error_not_admin'))).toBeNull();
   });
 

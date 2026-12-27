@@ -8,15 +8,16 @@ import {
   SSO_PROVIDERS,
   SSO_PROVIDER_IDS,
   EXCHANGE_CODE_PATTERN,
+  EMAIL_LOGIN_DISABLED_CODE,
   TENANT_CONTEXT_REQUIRED_CODE,
   TWO_FACTOR_FEDERATED_LOGIN_BLOCKED_CODE,
 } from '@/constants';
-import { offeredSsoProviders, toSafeRedirect, ssoStartPath } from '@/utils';
-import { getApiBaseUrl, getServerApiUrl } from './utils/url';
 import { clearAdminSession, refreshAdminTokenDeduped } from './utils/refresh';
-import { buildOAuthExchangePayload } from './utils/oauth';
-import { useAppSession, getSessionConfig } from './session';
+import { offeredSsoProviders, toSafeRedirect, ssoStartPath } from '@/utils';
 import { readTenantHeader, tenantHeaders } from './utils/tenant';
+import { getApiBaseUrl, getServerApiUrl } from './utils/url';
+import { useAppSession, getSessionConfig } from './session';
+import { buildOAuthExchangePayload } from './utils/oauth';
 
 /** Extract a named cookie value from `set-cookie` response headers. */
 function extractCookieValue(response: Response, name: string): string | undefined {
@@ -74,13 +75,14 @@ async function readErrorBody(response: Response): Promise<t.AuthErrorBody> {
 const FORBIDDEN_ERROR_CODES: ReadonlyMap<string, t.AuthErrorCode> = new Map([
   [TENANT_CONTEXT_REQUIRED_CODE, 'tenant_required'],
   [TWO_FACTOR_FEDERATED_LOGIN_BLOCKED_CODE, 'federated_login'],
+  [EMAIL_LOGIN_DISABLED_CODE, 'email_login_disabled'],
 ]);
 
 /**
  * A 403 before sign-in: strict tenant isolation refusing a request that
- * carried no tenant, or 2FA enforcement refusing a password for an account its
- * identity provider owns. Any other 403 is `fallback`, as it read before
- * LibreChat sent these codes.
+ * carried no tenant, 2FA enforcement refusing a password for an account its
+ * identity provider owns, or email login disabled (`ALLOW_EMAIL_LOGIN=false`).
+ * Any other 403 is `fallback`, as it read before LibreChat sent these codes.
  */
 function forbiddenCode(body: t.AuthErrorBody, fallback: t.AuthErrorCode): t.AuthErrorCode {
   return (body.code ? FORBIDDEN_ERROR_CODES.get(body.code) : undefined) ?? fallback;
