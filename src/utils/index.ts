@@ -23,6 +23,7 @@ export * from './mime';
 export * from './navigation';
 export * from './pages';
 export * from './paths';
+export * from './permissions';
 export * from './removals';
 export * from './schema';
 export * from './scopes';

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type * as t from '@/types';
 import { DIALOG_CLOSERS, expectFocusBack, openFrom, renderWithOpener } from '@/test/focus';
-import { removeRoleMemberFn, updateRoleFn } from '@/server';
+import { removeRoleMemberFn, updateRoleFn, updateRolePermissionsFn } from '@/server';
 import { BUNDLED_CONFIG_FEATURES } from '@/constants';
 import { EditRoleDialog } from '../EditRoleDialog';
 
@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   features: {} as Record<string, boolean>,
   scopes: [] as Array<Pick<t.ConfigScope, 'principalType' | 'principalId'>>,
   members: [] as Array<{ userId: string; name: string; email: string }>,
+  permissions: {} as Record<string, Record<string, boolean>>,
 }));
 
 vi.mock('@/hooks', async () => {
@@ -32,7 +33,7 @@ vi.mock('@/server', () => ({
   MEMBERS_PAGE_SIZE: 20,
   roleQueryOptions: (name: string) => ({
     queryKey: ['role', name],
-    queryFn: async () => ({ ...role, permissions: {} }),
+    queryFn: async () => ({ ...role, permissions: state.permissions }),
   }),
   roleMembersQueryOptions: (id: string, page: number) => ({
     queryKey: ['roleMembers', id, page],
@@ -48,7 +49,12 @@ vi.mock('@/server', () => ({
   updateRolePermissionsFn: vi.fn(),
 }));
 
-vi.mock('../RolePermissionsPanel', () => ({ RolePermissionsPanel: () => null }));
+/** jsdom has no ResizeObserver; the permission switches inside a form measure themselves with one. */
+class NoopResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
 
 const role: t.Role = {
   id: 'r1',
@@ -76,9 +82,11 @@ async function rename(name: string) {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', NoopResizeObserver);
   state.features = { ...BUNDLED_CONFIG_FEATURES };
   state.scopes = [{ principalType: PrincipalType.ROLE, principalId: 'EDITORS' }];
   state.members = [];
+  state.permissions = {};
 });
 
 describe('EditRoleDialog rename note', () => {
@@ -148,6 +156,68 @@ describe('EditRoleDialog save', () => {
       expect(queryClient.getQueryState(['configPreview', 'user', 'u1'])?.isInvalidated).toBe(true),
     );
     expect(queryClient.getQueryState(['envStatus'])?.isInvalidated).toBe(true);
+  });
+});
+
+describe('EditRoleDialog permissions', () => {
+  const BOOKMARKS = 'com_perm_type_BOOKMARKS';
+  const WEB_SEARCH = 'com_perm_type_WEB_SEARCH';
+
+  /** The dialog over a role read earlier, whose newer permissions then arrive. */
+  async function openWithEarlierRead(earlier: Record<string, Record<string, boolean>>) {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(['role', role.id], { ...role, permissions: earlier });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <EditRoleDialog role={role} canManage onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'com_access_tab_permissions' }));
+    await waitFor(() =>
+      expect(queryClient.getQueryData<t.Role>(['role', role.id])?.permissions).toEqual(
+        state.permissions,
+      ),
+    );
+  }
+
+  const isOn = (name: string) => screen.getByRole('switch', { name }).getAttribute('aria-checked');
+
+  beforeEach(() => {
+    vi.mocked(updateRoleFn).mockReset().mockResolvedValue({ role });
+    vi.mocked(updateRolePermissionsFn).mockReset().mockResolvedValue({ role });
+    state.permissions = { BOOKMARKS: { USE: false }, WEB_SEARCH: { USE: false } };
+  });
+
+  it('saves only the permission the admin changed, not the ones another admin did', async () => {
+    await openWithEarlierRead({ BOOKMARKS: { USE: true }, WEB_SEARCH: { USE: false } });
+    await waitFor(() => expect(isOn(BOOKMARKS)).toBe('false'));
+    fireEvent.click(screen.getByRole('switch', { name: WEB_SEARCH }));
+    fireEvent.click(screen.getByRole('button', { name: 'com_ui_save' }));
+    await waitFor(() =>
+      expect(updateRolePermissionsFn).toHaveBeenCalledWith({
+        data: { id: role.id, permissions: { WEB_SEARCH: { USE: true } } },
+      }),
+    );
+  });
+
+  it('leaves the permissions out of a save that only changes the details', async () => {
+    await openWithEarlierRead({ BOOKMARKS: { USE: true }, WEB_SEARCH: { USE: false } });
+    fireEvent.change(screen.getByLabelText('com_config_field_description'), {
+      target: { value: 'note' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'com_ui_save' }));
+    await waitFor(() => expect(updateRoleFn).toHaveBeenCalled());
+    await act(async () => {});
+    expect(updateRolePermissionsFn).not.toHaveBeenCalled();
+  });
+
+  it('has nothing to save once a changed permission is changed back', async () => {
+    await openWithEarlierRead(state.permissions);
+    fireEvent.click(screen.getByRole('switch', { name: WEB_SEARCH }));
+    expect(isOn(WEB_SEARCH)).toBe('true');
+    expect(screen.getByRole('button', { name: 'com_ui_save' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('switch', { name: WEB_SEARCH }));
+    expect(screen.getByRole('button', { name: 'com_ui_save' })).toBeDisabled();
   });
 });
 

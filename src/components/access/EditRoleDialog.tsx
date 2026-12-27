@@ -1,5 +1,5 @@
 import { PrincipalType } from 'librechat-data-provider';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { Button, Dialog, Tabs } from '@clickhouse/click-ui';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import type { AdminMember, AdminUserSearchResult } from '@librechat/data-schemas';
@@ -21,8 +21,8 @@ import {
   UserSearchInline,
 } from '@/components/shared';
 import { useLocalize, useReturnFocus, useRefreshScopes, useConfigFeatures } from '@/hooks';
+import { cn, notifyError, notifySuccess, changedPermissions, withPermissionChanges } from '@/utils';
 import { RolePermissionsPanel } from './RolePermissionsPanel';
-import { cn, notifySuccess, notifyError } from '@/utils';
 import { MemberList } from './MemberList';
 
 type EditRoleTab = 'details' | 'permissions' | 'members';
@@ -35,7 +35,7 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
   const [activeTab, setActiveTab] = useState<EditRoleTab>('details');
   const [name, setName] = useState(role?.name ?? '');
   const [description, setDescription] = useState(role?.description ?? '');
-  const [permissions, setPermissions] = useState<t.RolePermissions | null>(null);
+  const [permissionEdits, setPermissionEdits] = useState<t.PermissionChanges>({});
   const [error, setError] = useState('');
 
   const [page, setPage] = useState(1);
@@ -56,12 +56,6 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
     );
   const isRenaming = role != null && name.trim() !== '' && name.trim() !== role.name;
 
-  useEffect(() => {
-    if (roleDetail.data && permissions === null) {
-      setPermissions(roleDetail.data.permissions);
-    }
-  }, [roleDetail.data, permissions]);
-
   const membersQuery = useQuery({
     ...roleMembersQueryOptions(role?.id ?? '', page),
     placeholderData: keepPreviousData,
@@ -75,9 +69,12 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
   const existingIds = [...members.map((m) => m.userId), ...pendingAdditions.map((u) => u.id)];
 
   const detailsDirty = name !== role?.name || description !== role?.description;
-  const permissionsDirty =
-    permissions !== null &&
-    JSON.stringify(permissions) !== JSON.stringify(roleDetail.data?.permissions);
+  const savedPermissions = roleDetail.data?.permissions;
+  const permissions = savedPermissions && withPermissionChanges(savedPermissions, permissionEdits);
+  const permissionChanges = savedPermissions
+    ? changedPermissions(savedPermissions, permissionEdits)
+    : {};
+  const permissionsDirty = Object.keys(permissionChanges).length > 0;
   const membersDirty = pendingAdditions.length > 0 || pendingRemovals.length > 0;
 
   const addUser = (user: AdminUserSearchResult) => {
@@ -116,9 +113,9 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
         });
         roleId = result.role.id;
       }
-      if (permissionsDirty && permissions) {
+      if (permissionsDirty) {
         try {
-          await updateRolePermissionsFn({ data: { id: roleId, permissions } });
+          await updateRolePermissionsFn({ data: { id: roleId, permissions: permissionChanges } });
         } catch (err) {
           if (detailsDirty) {
             throw new Error(
@@ -277,7 +274,7 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
                   if (roleDetail.isLoading) {
                     return <LoadingState className="flex items-center justify-center py-8" />;
                   }
-                  if (roleDetail.isError || !permissions) {
+                  if (roleDetail.isError || !savedPermissions || !permissions) {
                     return (
                       <div className="flex flex-col items-center justify-center gap-3 py-8 text-center text-sm text-(--cui-color-text-muted)">
                         <p>{localize('com_access_permissions_load_error')}</p>
@@ -295,7 +292,9 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
                   return (
                     <RolePermissionsPanel
                       permissions={permissions}
-                      onChange={setPermissions}
+                      onChange={(next) =>
+                        setPermissionEdits(changedPermissions(savedPermissions, next))
+                      }
                       disabled={!canManage || updateMutation.isPending}
                     />
                   );
@@ -384,7 +383,6 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
               disabled={
                 !canManage ||
                 !name.trim() ||
-                (permissionsDirty && permissions === null) ||
                 (!detailsDirty && !permissionsDirty && !membersDirty) ||
                 updateMutation.isPending
               }
