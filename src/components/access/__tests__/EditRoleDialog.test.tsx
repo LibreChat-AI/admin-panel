@@ -5,7 +5,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type * as t from '@/types';
 import { DIALOG_CLOSERS, expectFocusBack, openFrom, renderWithOpener } from '@/test/focus';
 import { removeRoleMemberFn, updateRoleFn, updateRolePermissionsFn } from '@/server';
-import { BUNDLED_CONFIG_FEATURES } from '@/constants';
+import {
+  BUNDLED_CONFIG_CONTRACT,
+  BUNDLED_CONFIG_FEATURES,
+  BUNDLED_CONFIG_RULES,
+} from '@/constants';
+import { ConfigContractContext } from '@/contexts/ContractContext';
 import { EditRoleDialog } from '../EditRoleDialog';
 
 const state = vi.hoisted(() => ({
@@ -20,12 +25,15 @@ vi.mock('@/hooks', async () => {
     await vi.importActual<typeof import('@/hooks/config/scope')>('@/hooks/config/scope');
   const { useReturnFocus } =
     await vi.importActual<typeof import('@/hooks/dialogs')>('@/hooks/dialogs');
+  const { useSharesWithGroups } =
+    await vi.importActual<typeof import('@/hooks/config/contract')>('@/hooks/config/contract');
   return {
     useLocalize: () => (key: string, options?: Record<string, string | number>) =>
       options ? `${key}(${Object.values(options).join(',')})` : key,
     useConfigFeatures: () => state.features,
     useRefreshScopes,
     useReturnFocus,
+    useSharesWithGroups,
   };
 });
 
@@ -218,6 +226,67 @@ describe('EditRoleDialog permissions', () => {
     expect(screen.getByRole('button', { name: 'com_ui_save' })).toBeEnabled();
     fireEvent.click(screen.getByRole('switch', { name: WEB_SEARCH }));
     expect(screen.getByRole('button', { name: 'com_ui_save' })).toBeDisabled();
+  });
+});
+
+describe('EditRoleDialog sharing with groups', () => {
+  const SHARE = 'com_perm_type_AGENTS: com_perm_SHARE';
+  const SHARE_GROUPS = 'com_perm_type_AGENTS: com_perm_SHARE_GROUPS';
+
+  /** The Agents and Shared links permissions, on a server that reports these permission sub-keys. */
+  async function openSharing(permissionSubKeys: string[]) {
+    const contract: t.ConfigContract = {
+      ...BUNDLED_CONFIG_CONTRACT,
+      source: 'server',
+      rules: {
+        ...BUNDLED_CONFIG_RULES,
+        interface: { ...BUNDLED_CONFIG_RULES.interface, permissionSubKeys },
+      },
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ConfigContractContext.Provider value={contract}>
+          <EditRoleDialog role={role} canManage onClose={vi.fn()} />
+        </ConfigContractContext.Provider>
+      </QueryClientProvider>,
+    );
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'com_access_tab_permissions' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^com_perm_type_AGENTS/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^com_perm_type_SHARED_LINKS/ }));
+  }
+
+  async function expectSaved(permissions: t.PermissionChanges) {
+    fireEvent.click(screen.getByRole('button', { name: 'com_ui_save' }));
+    await waitFor(() =>
+      expect(updateRolePermissionsFn).toHaveBeenCalledWith({ data: { id: role.id, permissions } }),
+    );
+  }
+
+  beforeEach(() => {
+    vi.mocked(updateRolePermissionsFn).mockReset().mockResolvedValue({ role });
+  });
+
+  it('sends the shown value along when Share changes', async () => {
+    await openSharing(['share', 'shareGroups']);
+    fireEvent.click(screen.getByRole('switch', { name: SHARE }));
+    expect(screen.getByRole('switch', { name: SHARE_GROUPS })).not.toBeChecked();
+    await expectSaved({ AGENTS: { SHARE: true, SHARE_GROUPS: false } });
+  });
+
+  it('shows what a role stored without the flag takes from Share, where the flag exists', async () => {
+    state.permissions = { AGENTS: { SHARE: true }, SHARED_LINKS: { SHARE: true } };
+    await openSharing(['share', 'shareGroups']);
+    expect(screen.getAllByRole('switch', { name: /com_perm_SHARE_GROUPS/ })).toHaveLength(1);
+    expect(screen.getByRole('switch', { name: SHARE_GROUPS })).toBeChecked();
+    fireEvent.click(screen.getByRole('switch', { name: SHARE_GROUPS }));
+    await expectSaved({ AGENTS: { SHARE_GROUPS: false } });
+  });
+
+  it('leaves the flag out on a server that does not have it', async () => {
+    await openSharing(['share']);
+    fireEvent.click(screen.getByRole('switch', { name: SHARE }));
+    expect(screen.queryByRole('switch', { name: SHARE_GROUPS })).not.toBeInTheDocument();
+    await expectSaved({ AGENTS: { SHARE: true } });
   });
 });
 
