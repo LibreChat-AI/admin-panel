@@ -334,38 +334,57 @@ function renameItems(
   return [renamed, ...fieldChanges.map((item) => ({ ...item, previousIdentity: previous }))];
 }
 
+/** The positions of the entries of a list under each identity, in order. */
+function positionsByIdentity(
+  entries: t.ConfigValue[],
+  key: string | undefined,
+): Map<string, number[]> {
+  const positions = new Map<string, number[]>();
+  entries.forEach((entry, i) => {
+    const id = identityOf(entry, key);
+    if (id == null) return;
+    const found = positions.get(id);
+    if (found) found.push(i);
+    else positions.set(id, [i]);
+  });
+  return positions;
+}
+
 /**
  * The BEFORE entry each AFTER entry is the same entry as, by identity, each
- * BEFORE entry used once: an entry still at its position first, then the
- * first unused entry with its name. A second entry with a name already taken
- * (one renamed onto an existing name) is left unmatched, so it reads as the
- * rename or addition it is, not as an edit of the other entry.
+ * BEFORE entry used once. Entries sharing an identity are paired in the order
+ * they stand in; when one side has more of them, the unchanged ones go
+ * together first, then those still at their position. The ones left over are
+ * unmatched, so they read as the removal, rename or addition they are, not as
+ * an edit of another entry.
  */
-function matchEntries(
+export function matchEntries(
   before: t.ConfigValue[],
   after: t.ConfigValue[],
-  key: string,
-  beforeIndex: Map<string, number>,
+  key: string | undefined,
 ): Array<number | undefined> {
-  const used = new Set<number>();
-  const ids = after.map((entry) => identityOf(entry, key));
-  const matched = ids.map((id, j) => {
-    if (id == null || identityOf(before[j], key) !== id) return undefined;
-    used.add(j);
-    return j;
-  });
-  return matched.map((found, j) => {
-    const id = ids[j];
-    if (found !== undefined || id == null) return found;
-    const first = beforeIndex.get(id);
-    const index =
-      first !== undefined && !used.has(first)
-        ? first
-        : before.findIndex((entry, i) => !used.has(i) && identityOf(entry, key) === id);
-    if (index === undefined || index < 0) return undefined;
-    used.add(index);
-    return index;
-  });
+  const matched = after.map((): number | undefined => undefined);
+  const beforePositions = positionsByIdentity(before, key);
+  for (const [id, to] of positionsByIdentity(after, key)) {
+    const from = beforePositions.get(id);
+    if (!from) continue;
+    const isShrunk = to.length < from.length;
+    const [few, many] = isShrunk ? [to, from] : [from, to];
+    const [fewEntries, manyEntries] = isShrunk ? [after, before] : [before, after];
+    let start = 0;
+    few.forEach((position, i) => {
+      const open = many.slice(start, many.length - few.length + i + 1);
+      const same = open.findIndex((other) =>
+        isConfigValueEqual(fewEntries[position], manyEntries[other]),
+      );
+      const offset = same >= 0 ? same : Math.max(open.indexOf(position), 0);
+      const other = open[offset];
+      start += offset + 1;
+      if (isShrunk) matched[position] = other;
+      else matched[other] = position;
+    });
+  }
+  return matched;
 }
 
 /** Entries of a list matched by identity: added, removed, renamed (same position, new name) and changed. */
@@ -377,15 +396,10 @@ function diffEntryList(
 ): t.ChangeSummaryItem[] {
   const key = identityKeyFor(path, [...before, ...after]);
   if (!key) return diffPositionalList(path, before, after, ctx);
-  const beforeIndex = new Map<string, number>();
-  before.forEach((entry, i) => {
-    const id = identityOf(entry, key);
-    if (id != null && !beforeIndex.has(id)) beforeIndex.set(id, i);
-  });
-  const afterIds = new Set(after.map((entry) => identityOf(entry, key)));
-  const renamedFrom = new Set<string>();
+  const matched = matchEntries(before, after, key);
+  const kept = new Set(matched);
+  const renamedFrom = new Set<number>();
   const items: t.ChangeSummaryItem[] = [];
-  const matched = matchEntries(before, after, key, beforeIndex);
 
   after.forEach((entry, j) => {
     const id = identityOf(entry, key);
@@ -400,8 +414,8 @@ function diffEntryList(
       return;
     }
     const previous = identityOf(before[j], key);
-    if (previous != null && !afterIds.has(previous)) {
-      renamedFrom.add(previous);
+    if (previous != null && !kept.has(j)) {
+      renamedFrom.add(j);
       items.push(...renameItems(entryRef, previous, before[j], entry, key, ctx));
       return;
     }
@@ -410,7 +424,7 @@ function diffEntryList(
 
   before.forEach((entry, i) => {
     const id = identityOf(entry, key);
-    if (id == null || afterIds.has(id) || renamedFrom.has(id)) return;
+    if (id == null || kept.has(i) || renamedFrom.has(i)) return;
     const entryRef: t.ChangeEntryRef = {
       collectionPath: path,
       entryPath: `${path}.${i}`,
@@ -419,13 +433,11 @@ function diffEntryList(
     items.push(entryItem('removed', entryRef, entry, undefined, ctx));
   });
 
-  const order = (list: t.ConfigValue[]) =>
-    list.map((entry) => identityOf(entry, key)).filter((id) => id != null && beforeIndex.has(id));
-  const beforeOrder = order(before).filter((id) => afterIds.has(id));
-  const afterOrder = order(after);
-  /** A name two entries share (one renamed onto another) is an error the review shows, not a reorder. */
-  const hasDuplicate = new Set(afterOrder).size !== afterOrder.length;
-  if (!hasDuplicate && beforeOrder.length > 1 && beforeOrder.join('\n') !== afterOrder.join('\n')) {
+  const order = (list: t.ConfigValue[], isKept: (position: number) => boolean) =>
+    list.filter((_, i) => isKept(i)).map((entry) => identityOf(entry, key));
+  const beforeOrder = order(before, (i) => kept.has(i));
+  const afterOrder = order(after, (j) => matched[j] !== undefined);
+  if (beforeOrder.join('\n') !== afterOrder.join('\n')) {
     items.push({
       path,
       kind: 'changed',

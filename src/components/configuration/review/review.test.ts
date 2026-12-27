@@ -3,7 +3,7 @@ import { configSchema } from 'librechat-data-provider';
 import type * as t from '@/types';
 import { buildReviewModel, describePath } from './group';
 import translation from '@/locales/en/translation.json';
-import { flattenObject, getValueAtPath } from '@/utils';
+import { flattenObject, getValueAtPath, unflattenObject } from '@/utils';
 import { summarizeChanges, applySaves } from './diff';
 import { extractSchemaTree } from '@/server/config';
 import { parseIssueMessages } from './issues';
@@ -961,6 +961,150 @@ describe('planRevert', () => {
         paths: ['mcpServers'],
       });
     });
+  });
+});
+
+/** Two entries sharing their identity are told apart by what they hold, in the order they stand in. */
+describe('entries sharing one identity', () => {
+  const LIST = 'interface.marketplace.categories.list';
+  const education = { value: 'education', label: 'Education' };
+  const learning = { value: 'education', label: 'Learning' };
+  const school = { value: 'education', label: 'School' };
+  const legal = { value: 'legal', label: 'Legal' };
+  const specA = { name: 'spec', label: 'A' };
+  const specB = { name: 'spec', label: 'B' };
+  const zaiTwin = { ...zai, apiKey: 'k4' };
+
+  type Row = [kind: t.ChangeKind, path: string, before: t.ConfigValue, after: t.ConfigValue];
+  const cases: Array<[string, string, t.ConfigRecord[], t.ConfigRecord[], Row[]]> = [
+    [
+      'the first of two removed',
+      LIST,
+      [education, learning],
+      [learning],
+      [['removed', '.0', education, undefined]],
+    ],
+    [
+      'the first of three removed',
+      LIST,
+      [education, learning, school, legal],
+      [learning, school, legal],
+      [['removed', '.0', education, undefined]],
+    ],
+    [
+      'the middle one removed',
+      LIST,
+      [education, learning, school, legal],
+      [education, school, legal],
+      [['removed', '.1', learning, undefined]],
+    ],
+    [
+      'the last one removed',
+      LIST,
+      [education, learning, school, legal],
+      [education, learning, legal],
+      [['removed', '.2', school, undefined]],
+    ],
+    [
+      'the first removed and the last edited',
+      LIST,
+      [education, learning, school],
+      [learning, { ...school, label: 'Schools' }],
+      [
+        ['changed', '.1.label', 'School', 'Schools'],
+        ['removed', '.0', education, undefined],
+      ],
+    ],
+    [
+      'the second of two edited',
+      LIST,
+      [education, learning],
+      [education, { ...learning, label: 'Courses' }],
+      [['changed', '.1.label', 'Learning', 'Courses']],
+    ],
+    [
+      'the second of two given a value of its own',
+      LIST,
+      [education, learning],
+      [education, { ...learning, value: 'learning' }],
+      [['renamed', '.1', 'education', 'learning']],
+    ],
+    [
+      'both moved behind another entry',
+      LIST,
+      [education, learning, legal],
+      [legal, education, learning],
+      [['changed', '', ['education', 'education', 'legal'], ['legal', 'education', 'education']]],
+    ],
+    [
+      'the two swapped',
+      LIST,
+      [education, learning],
+      [learning, education],
+      [
+        ['changed', '.0.label', 'Education', 'Learning'],
+        ['changed', '.1.label', 'Learning', 'Education'],
+      ],
+    ],
+    [
+      'one added after the entry with its value',
+      LIST,
+      [education, legal],
+      [education, legal, learning],
+      [['added', '.2', undefined, learning]],
+    ],
+    [
+      'one added before the entry with its value',
+      LIST,
+      [education, legal],
+      [learning, education, legal],
+      [['added', '.0', undefined, learning]],
+    ],
+    [
+      'the first of two model specs removed',
+      'modelSpecs.list',
+      [specA, specB],
+      [specB],
+      [['removed', '.0', specA, undefined]],
+    ],
+    [
+      'the first of two endpoints removed',
+      'endpoints.custom',
+      [zai, zaiTwin, vercel],
+      [zaiTwin, vercel],
+      [['removed', '.0', zai, undefined]],
+    ],
+  ];
+
+  const rowsOf = (path: string, before: t.ConfigRecord[], value: t.ConfigValue) =>
+    summarizeChanges(
+      makeInput({
+        baseline: unflattenObject({ [path]: before }),
+        saves: [{ fieldPath: path, value }],
+        isOwned: () => true,
+      }),
+    );
+
+  it.each(cases)('reviews %s', (_case, path, before, after, expected) => {
+    const rows = rowsOf(path, before, after);
+    expect(rows.map((row) => [row.kind, row.path, row.before, row.after])).toEqual(
+      expected.map(([kind, at, was, now]) => [kind, `${path}${at}`, was, now]),
+    );
+  });
+
+  it.each(cases)('undoes %s row by row', (_case, path, before, after, expected) => {
+    const baselineTree = unflattenObject({ [path]: before });
+    let value: t.ConfigValue = after;
+    for (let left = expected.length; left > 0; left--) {
+      const [row] = rowsOf(path, before, value);
+      const action = planRevert(row, { [path]: value }, baselineTree);
+      if (left === 1) {
+        expect(action).toEqual({ op: 'discard', paths: [path] });
+        return;
+      }
+      if (action.op !== 'set') throw new Error(`"${row.path}" undid more than its own change`);
+      value = action.value;
+    }
   });
 });
 
