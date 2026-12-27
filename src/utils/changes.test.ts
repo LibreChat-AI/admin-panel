@@ -73,6 +73,16 @@ describe('validateSection / validateEntry / validateField', () => {
     ]);
   });
 
+  it('lets the last MCP server be removed when librechat.yaml has none (LibreChat sends null)', () => {
+    const acme = { type: 'streamable-http', url: 'https://acme.example.com/mcp' };
+    const plan = planConfigChanges(
+      [{ op: 'reset', path: 'mcpServers.acme' }],
+      snapshot({ mcpServers: { acme } }, { mcpServers: null }),
+    );
+    expect(plan.issues).toEqual([]);
+    expect(plan.resets).toEqual(['mcpServers']);
+  });
+
   it('catches cloudfront and turnstile refinements and required siblings', () => {
     expect(
       validateSection('cloudfront', { invalidateOnDelete: true }).map((i) => i.path),
