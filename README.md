@@ -26,15 +26,17 @@ bun dev                 # http://localhost:3000
 ```bash
 cp .env.example .env
 # Set SESSION_SECRET (min 32 chars)
-# Set VITE_API_BASE_URL=http://host.docker.internal:3080
+# Set VITE_API_BASE_URL=http://localhost:3080 (LibreChat's URL in the browser)
+# Set API_SERVER_URL=http://host.docker.internal:3080 (LibreChat's URL from the container)
 
 docker compose up -d    # builds and starts on http://localhost:3000
 docker compose down     # stop
 ```
 
 > **Note:** Inside Docker, `localhost` refers to the container, not your machine.
-> Use `http://host.docker.internal:3080` for `VITE_API_BASE_URL` to reach
-> LibreChat running on the host.
+> Use `http://host.docker.internal:3080` for `API_SERVER_URL` to reach LibreChat
+> running on the host. `VITE_API_BASE_URL` is where the browser is sent for SSO
+> and the terms of service, so it must be a URL the browser can open.
 
 #### Environment variables
 
@@ -42,9 +44,9 @@ docker compose down     # stop
 | ------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `PORT`                          | No                                  | `3000`                                                                           | Port the admin panel listens on                                                                 |
 | `SESSION_SECRET`                | **Yes** (always required in Docker) | Dev fallback only when running `bun dev` locally; no default in the Docker image | Encryption key for sessions (min 32 chars)                                                      |
-| `VITE_API_BASE_URL`             | **Yes** (Docker)                    | `http://localhost:3080` (local dev only)                                         | LibreChat API server URL; use `http://host.docker.internal:<port>` in Docker                    |
+| `VITE_API_BASE_URL`             | **Yes** (Docker)                    | `http://localhost:3080` (local dev only)                                         | LibreChat URL the browser can open, used for SSO and links                                      |
 | `VITE_BASE_PATH`                | No                                  | `/`                                                                              | URL subpath to serve the panel under (e.g., `/adminpanel`). Must match at build time and runtime |
-| `API_SERVER_URL`                | No                                  | Falls back to `VITE_API_BASE_URL`                                                | Server-side LibreChat API URL when the container reaches LibreChat differently than the browser |
+| `API_SERVER_URL`                | No                                  | Falls back to `VITE_API_BASE_URL`                                                | LibreChat URL for the server's own calls; in Docker, `http://host.docker.internal:<port>`       |
 | `ADMIN_SSO_ONLY`                | No                                  | `false`                                                                          | Hide email/password form; with exactly one SSO provider, go straight to it                      |
 | `ADMIN_SSO_ENABLED`             | No                                  | `true`                                                                           | Set `false` to hide the SSO buttons (and auto-redirect) while keeping email/password login      |
 | `ADMIN_SESSION_IDLE_TIMEOUT_MS` | No                                  | `1800000` (30 min)                                                               | Session idle timeout in ms                                                                      |
@@ -82,7 +84,8 @@ docker build -t librechat-admin-panel .
 docker run -p 3000:3000 \
   --add-host=host.docker.internal:host-gateway \
   -e SESSION_SECRET=your-secret-here-at-least-32-characters \
-  -e VITE_API_BASE_URL=http://host.docker.internal:3080 \
+  -e VITE_API_BASE_URL=http://localhost:3080 \
+  -e API_SERVER_URL=http://host.docker.internal:3080 \
   -e SESSION_COOKIE_SECURE=false \
   librechat-admin-panel
 
@@ -91,7 +94,8 @@ docker build -t librechat-admin-panel --build-arg VITE_BASE_PATH=/adminpanel .
 docker run -p 3000:3000 \
   --add-host=host.docker.internal:host-gateway \
   -e SESSION_SECRET=your-secret-here-at-least-32-characters \
-  -e VITE_API_BASE_URL=http://host.docker.internal:3080 \
+  -e VITE_API_BASE_URL=http://localhost:3080 \
+  -e API_SERVER_URL=http://host.docker.internal:3080 \
   -e VITE_BASE_PATH=/adminpanel \
   librechat-admin-panel
 ```
