@@ -1,5 +1,4 @@
 import { queryOptions } from '@tanstack/react-query';
-import { configSchema } from 'librechat-data-provider';
 import { createServerFn } from '@tanstack/react-start';
 import type * as t from '@/types';
 import { normalizeAppServiceKeys, readConfiguredValues } from './normalize';
@@ -7,6 +6,7 @@ import { collectLeafPaths, flattenObject, isConfigRecord } from '@/utils';
 import { BASE_CONFIG_PRINCIPAL_ID } from '../constants';
 import { extractSchemaDefaults } from './schema';
 import { readConfigContract } from './meta';
+import { configSchema } from '@/constants';
 import { apiFetch } from '../utils/api';
 
 /**

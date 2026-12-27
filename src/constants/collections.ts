@@ -1,5 +1,6 @@
 import { EModelEndpoint, normalizeEndpointName } from 'librechat-data-provider';
 import type * as t from '@/types';
+import { AGENT_CATEGORY_LIST_PATH } from './schema';
 import { editsAzureGroups } from './config';
 
 /** Names LibreChat keeps for its built-in endpoints (`openAI`, `anthropic`, …): no custom endpoint can take one. */
@@ -29,6 +30,7 @@ export const KEYED_COLLECTIONS: ReadonlyMap<string, t.KeyedCollection> = new Map
         reservedNames: RESERVED_ENDPOINT_NAMES,
       },
       { path: 'modelSpecs.list', key: 'name', merge: 'replace' },
+      { path: AGENT_CATEGORY_LIST_PATH, key: 'value', merge: 'replace', allowsRepeats: true },
       {
         path: AZURE_GROUPS_PATH,
         key: 'group',

@@ -1,8 +1,4 @@
-import {
-  configSchema,
-  isProcessMCPServerField,
-  isProcessMCPServerConfig,
-} from 'librechat-data-provider';
+import { isProcessMCPServerField, isProcessMCPServerConfig } from 'librechat-data-provider';
 import type * as t from '@/types';
 import {
   getEntryKey,
@@ -38,6 +34,7 @@ import {
   getConfigSection,
   getReadOnlyReason,
   AZURE_GROUPS_PATH,
+  configSchema,
   SECRET_PREVIEW_MASK,
   TOO_MANY_CHANGES_CODE,
   BUNDLED_WRITE_RULES,

@@ -1,5 +1,4 @@
 import { queryOptions } from '@tanstack/react-query';
-import { configSchema } from 'librechat-data-provider';
 import { createServerFn } from '@tanstack/react-start';
 import type { TStartupConfig } from 'librechat-data-provider';
 import type * as t from '@/types';
@@ -14,6 +13,8 @@ import {
   filterSecretPreviewFields,
   filterInterfacePermissionChildren,
 } from '@/utils';
+import { AGENT_CATEGORIES_PATH, configSchema } from '@/constants';
+import { readConfigContract } from './meta';
 import { apiFetch } from '../utils/api';
 
 /**
@@ -32,6 +33,27 @@ export function applyLangfuseSchemaVisibility(
   const langfuseIndex = tree.findIndex((section) => section.key === 'langfuse');
   if (langfuseIndex >= 0) tree.splice(langfuseIndex, 1);
   return tree;
+}
+
+/** The field at `path` left out of the tree, its parents kept. */
+function withoutField(tree: t.SchemaField[], path: string): t.SchemaField[] {
+  return tree.flatMap((field) => {
+    if (field.path === path) return [];
+    if (!field.children || !path.startsWith(`${field.path}.`)) return [field];
+    return [{ ...field, children: withoutField(field.children, path) }];
+  });
+}
+
+/**
+ * Leaves out the agent categories on a LibreChat that does not report them
+ * (`agentCategories`): it would store them without effect. A value it already
+ * stores is still listed, read-only, like any setting the panel can't edit.
+ */
+export function applyCategoriesSchemaVisibility(
+  tree: t.SchemaField[],
+  features: Pick<t.ConfigFeatures, 'agentCategories'>,
+): t.SchemaField[] {
+  return features.agentCategories ? tree : withoutField(tree, AGENT_CATEGORIES_PATH);
 }
 
 /**
@@ -599,8 +621,14 @@ export const configSchemaTreeOptions = queryOptions({
 
 export const getConfigSchemaFields = createServerFn({ method: 'GET' }).handler(async () => {
   try {
-    const tree = extractSchemaTree(configSchema);
-    const startupConfigResponse = await apiFetch('/api/config');
+    const [startupConfigResponse, contract] = await Promise.all([
+      apiFetch('/api/config'),
+      readConfigContract(),
+    ]);
+    const tree = applyCategoriesSchemaVisibility(
+      extractSchemaTree(configSchema),
+      contract.features,
+    );
     const startupConfig = startupConfigResponse.ok
       ? ((await startupConfigResponse.json()) as TStartupConfig)
       : undefined;

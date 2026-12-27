@@ -42,6 +42,7 @@ import {
   validateMcpCrossField,
 } from '@/components/configuration/sections/mcp/validation';
 import { buildConfigChanges, normalizeEditValue } from '@/components/configuration/edits';
+import { withCategoryIssues } from '@/components/configuration/sections/features/categories';
 import { specListIssues } from '@/components/configuration/sections/specs/validation';
 import { isResetSent, summarizeChanges } from '@/components/configuration/summary';
 import { describeSkippedChanges } from '@/components/configuration/review/group';
@@ -475,13 +476,17 @@ export function useConfigSave({
   );
 
   const clientIssues = useMemo(
-    () => [
-      ...changeSet.issues,
-      ...plan.issues,
-      ...mcpIssues,
-      ...oversizedIssues,
-      ...specListIssues(changeSet),
-    ],
+    () =>
+      withCategoryIssues(
+        [
+          ...changeSet.issues,
+          ...plan.issues,
+          ...mcpIssues,
+          ...oversizedIssues,
+          ...specListIssues(changeSet),
+        ],
+        changeSet,
+      ),
     [changeSet, plan.issues, mcpIssues, oversizedIssues],
   );
 

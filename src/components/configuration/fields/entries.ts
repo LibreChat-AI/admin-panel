@@ -1,13 +1,13 @@
 import type * as t from '@/types';
 
-const TITLE_KEYS = ['name', 'label', 'group', 'key', 'id'] as const;
-const SUMMARY_KEYS = ['label', 'type', 'url', 'command', 'baseURL'] as const;
+const TITLE_KEYS = ['name', 'label', 'group', 'key', 'id', 'value'] as const;
+const SUMMARY_KEYS = ['label', 'type', 'url', 'command', 'baseURL', 'value'] as const;
 
 function asRecord(value: t.ConfigValue): t.ConfigRecord | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
 }
 
-/** Identity of a collection entry (its name, label, group, key or id), or null. */
+/** Identity of a collection entry (its name, label, group, key, id or value), or null. */
 export function getEntryIdentity(item: t.ConfigValue): string | null {
   const record = asRecord(item);
   if (!record) return null;
@@ -26,7 +26,7 @@ function isReadableText(value: t.ConfigValue): value is string {
 }
 
 /**
- * Display title of an entry: its name, label, group, key or id (a LibreChat
+ * Display title of an entry: its name, label, group, key, id or value (a LibreChat
  * locale key is skipped for the next one), else "Entry N" (1-based). Shared
  * with search, error and review rendering, so `list[0]` reads as the card's title.
  */

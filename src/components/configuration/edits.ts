@@ -397,12 +397,26 @@ export function diffCollection(
   return { ops, issues };
 }
 
+/** Whether loaded entries share a key, so that ops by key can't tell them apart. */
+function hasRepeatedKeys(collection: t.KeyedCollection, baseline: t.ConfigValue[]): boolean {
+  if (!collection.allowsRepeats) return false;
+  const seen = new Set<string>();
+  return baseline.some((entry) => {
+    const key = getEntryKey(entry, collection.key);
+    if (key === undefined) return false;
+    if (seen.has(key)) return true;
+    seen.add(key);
+    return false;
+  });
+}
+
 /**
  * Every pending edit as `ConfigChange` ops. Plain fields go through
  * `buildSavePayload` (normalized, unchanged edits dropped); keyed collections
  * (`endpoints.custom`, `modelSpecs.list`) become per-entry upserts and
  * removes keyed by each entry's loaded identity, never array positions; a
- * reset of a whole collection removes the target's own list; and pending
+ * reset of a whole collection removes the target's own list; a list loaded
+ * with repeated keys is set whole (`allowsRepeats`); and pending
  * hides/unhides become tombstone ops.
  */
 export function buildConfigChanges(
@@ -440,7 +454,14 @@ export function buildConfigChanges(
     const normalize = (value: t.ConfigValue) =>
       normalizeEditValue(`${path}.0`, value, context.fields, schemaPaths);
     const diff = diffCollection(collection, items, edit, normalize);
-    ops.push(...diff.ops);
+    if (items.length > 0 && hasRepeatedKeys(collection, edit.baseline)) {
+      const value = items.map(normalize);
+      if (!isConfigValueEqual(value, edit.baseline.map(normalize))) {
+        ops.push({ op: 'set', path, value });
+      }
+    } else {
+      ops.push(...diff.ops);
+    }
     issues.push(...diff.issues);
     collections.push({ collection, items, edit });
   }

@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import yaml from 'js-yaml';
-import { configSchema } from 'librechat-data-provider';
 import { createServerFn } from '@tanstack/react-start';
 import { SystemCapabilities } from '@librechat/data-schemas/capabilities';
 import type { core } from 'zod';
 import type * as t from '@/types';
 import { isConfigRecord, findUnknownEnumValue, findUnknownImportPaths } from '@/utils';
 import { requireCapability } from '../capabilities';
+import { configSchema } from '@/constants';
 
 /** Longest YAML an import reads, and the most text its settings may hold. */
 const MAX_IMPORT_LENGTH = 3_000_000;

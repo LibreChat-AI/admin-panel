@@ -302,6 +302,8 @@ export interface InlineFieldProps {
 export interface ListOwnershipNoticeProps {
   /** The open target is a profile (the list replaces the one inherited from Base). */
   isScope: boolean;
+  /** The profile does not store the list yet: saving the pending edit makes it do so. */
+  pending?: boolean;
   /** Reverts the whole list (resets the override); absent when that isn't possible here. */
   onRevert?: () => void;
 }

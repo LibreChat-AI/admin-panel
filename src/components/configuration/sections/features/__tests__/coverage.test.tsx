@@ -57,6 +57,7 @@ const FIXTURES: CoverageFixture[] = [
       interface: {
         skills: { defaultActiveOnShare: true },
         sharedLinks: { snapshotFiles: true },
+        marketplace: { categories: { list: [{ value: 'education' }] } },
         schedules: {
           maxPerUser: 5,
           mcpConsent: {

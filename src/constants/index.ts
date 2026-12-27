@@ -4,6 +4,7 @@ export * from './capabilities';
 export * from './role';
 export * from './scope';
 export * from './config';
+export * from './schema';
 export * from './collections';
 export * from './contract';
 export * from './providers';

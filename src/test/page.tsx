@@ -1,6 +1,5 @@
 import { render } from '@testing-library/react';
 import { useEffect, useMemo, useState } from 'react';
-import { configSchema } from 'librechat-data-provider';
 import type * as t from '@/types';
 import {
   carryChanges,
@@ -19,7 +18,7 @@ import { extractSchemaTree, extractSchemaDefaults } from '@/server/config';
 import { CollectionEditsContext } from '@/contexts/CollectionEditsContext';
 import { buildConfigChanges } from '@/components/configuration/edits';
 import { collectFieldPaths } from '@/components/configuration/counts';
-import { BUNDLED_CONFIG_CONTRACT, getWriteRules } from '@/constants';
+import { BUNDLED_CONFIG_CONTRACT, configSchema, getWriteRules } from '@/constants';
 import { ConfigContractContext } from '@/contexts/ContractContext';
 import { ConfigTabContent } from '@/components/configuration';
 import { ScopeActionsContext } from '@/contexts/ScopeContext';

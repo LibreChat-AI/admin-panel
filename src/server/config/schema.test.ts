@@ -1,8 +1,14 @@
 import { z } from 'zod';
 import { describe, it, expect } from 'vitest';
-import { configSchema } from 'librechat-data-provider';
 import type * as t from '@/types';
-import { extractSchemaTree, extractSchemaDefaults, flattenTree, getZodTypeName } from './schema';
+import {
+  flattenTree,
+  getZodTypeName,
+  extractSchemaTree,
+  extractSchemaDefaults,
+  applyCategoriesSchemaVisibility,
+} from './schema';
+import { configSchema } from '@/constants';
 import { resolveSubSchema } from '@/utils';
 
 const realTree = extractSchemaTree(configSchema);
@@ -360,5 +366,17 @@ describe('extractSchemaTree — Zod 4 schema internals', () => {
       'string',
     );
     expect(realField('endpoints.azureOpenAI.groups.[].group').isOptional).toBe(false);
+  });
+});
+
+describe('applyCategoriesSchemaVisibility', () => {
+  const CATEGORIES = 'interface.marketplace.categories';
+  const pathsWith = (agentCategories: boolean) =>
+    flattenTree(applyCategoriesSchemaVisibility(realTree, { agentCategories })).map((f) => f.path);
+
+  it('leaves out only the agent categories where LibreChat does not report them', () => {
+    const all = pathsWith(true);
+    expect(all).toContain(`${CATEGORIES}.enableDefaultCategories`);
+    expect(pathsWith(false)).toEqual(all.filter((path) => !path.startsWith(CATEGORIES)));
   });
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { render } from '@testing-library/react';
-import { configSchema, PrincipalType } from 'librechat-data-provider';
+import { PrincipalType } from 'librechat-data-provider';
 import type * as t from '@/types';
 import {
   flattenObject,
@@ -16,7 +16,7 @@ import { SECTION_META } from '@/components/configuration/configMeta';
 import { ConfigTabContent } from '@/components/configuration';
 import { runtimeDefaultAt } from '@/hooks/config/layers';
 import { ConfigContractContext } from '@/contexts/ContractContext';
-import { BUNDLED_CONFIG_CONTRACT, getWriteRules } from '@/constants';
+import { BUNDLED_CONFIG_CONTRACT, configSchema, getWriteRules } from '@/constants';
 
 const TREE = extractSchemaTree(configSchema as t.ZodSchemaLike);
 const SCHEMA_DEFAULTS = flattenObject(

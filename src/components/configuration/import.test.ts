@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { configSchema } from 'librechat-data-provider';
 import type * as t from '@/types';
 import { collectImportEntries, planImport } from './import';
-import { BUNDLED_CONFIG_FEATURES } from '@/constants';
+import { BUNDLED_CONFIG_FEATURES, configSchema } from '@/constants';
 import { extractSchemaTree } from '@/server/config';
 import { collectFieldPaths } from './counts';
 
@@ -93,6 +92,17 @@ describe('planImport', () => {
       'mcpServers.remote.url',
     ]);
     expect(plan.skipped).toEqual([{ fieldPath: 'mcpServers.local', reason: 'processMcp' }]);
+  });
+
+  it('flags agent categories as unknown where LibreChat does not have them', () => {
+    const categories = { enableDefaultCategories: false, list: [{ value: 'education' }] };
+    const unknownWith = (agentCategories: boolean) =>
+      planImport({ interface: { marketplace: { categories } } }, tree, paths, false, {
+        ...BUNDLED_CONFIG_FEATURES,
+        agentCategories,
+      }).unknown.size;
+    expect(unknownWith(true)).toBe(0);
+    expect(unknownWith(false)).toBe(2);
   });
 
   it('maps AppService aliases instead of reporting them unknown', () => {
