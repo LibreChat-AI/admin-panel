@@ -47,6 +47,10 @@ export function EditGroupDialog({ group, canManage, onClose }: t.EditGroupDialog
   const membersDirty = pendingAdditions.length > 0 || pendingRemovals.length > 0;
 
   const addUser = (user: AdminUserSearchResult) => {
+    if (removalIds.has(user.id)) {
+      unstageRemoval(user.id);
+      return;
+    }
     setPendingAdditions((prev) => {
       if (prev.some((u) => u.id === user.id)) return prev;
       return [...prev, user];
@@ -58,6 +62,7 @@ export function EditGroupDialog({ group, canManage, onClose }: t.EditGroupDialog
   };
 
   const stageRemoval = useCallback((member: AdminMember) => {
+    setPendingAdditions((prev) => prev.filter((u) => u.id !== member.userId));
     setPendingRemovals((prev) => {
       if (prev.some((m) => m.userId === member.userId)) return prev;
       return [...prev, member];
@@ -82,13 +87,18 @@ export function EditGroupDialog({ group, canManage, onClose }: t.EditGroupDialog
           removeGroupMemberFn({ data: { groupId: group.id, userId: member.userId } }),
         ),
       ]);
-      const failures = memberResults.filter(
-        (r): r is PromiseRejectedResult => r.status === 'rejected',
+      const savedChanges = new Set(
+        [...pendingAdditions, ...pendingRemovals].filter(
+          (_, i) => memberResults[i].status === 'fulfilled',
+        ),
       );
-      if (failures.length > 0) {
+      const failedCount = memberResults.length - savedChanges.size;
+      if (failedCount > 0) {
+        setPendingAdditions((prev) => prev.filter((user) => !savedChanges.has(user)));
+        setPendingRemovals((prev) => prev.filter((member) => !savedChanges.has(member)));
         const parts: string[] = [];
         if (detailsDirty) parts.push(localize('com_access_details_saved'));
-        parts.push(localize('com_access_member_ops_failed', { count: failures.length }));
+        parts.push(localize('com_access_member_ops_failed', { count: failedCount }));
         throw new Error(parts.join(', '));
       }
       return { name: submittedName };

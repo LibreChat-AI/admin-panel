@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { AdminGroup } from '@librechat/data-schemas';
+import type * as t from '@/types';
 import { DIALOG_CLOSERS, expectFocusBack, openFrom, renderWithOpener } from '@/test/focus';
-import { removeGroupMemberFn, updateGroupFn } from '@/server';
+import { addGroupMemberFn, removeGroupMemberFn, updateGroupFn } from '@/server';
 import { EditGroupDialog } from '../EditGroupDialog';
 
 vi.mock('@/hooks', async () => {
@@ -32,6 +33,18 @@ vi.mock('@/server', () => ({
   updateGroupFn: vi.fn(),
   addGroupMemberFn: vi.fn(),
   removeGroupMemberFn: vi.fn(),
+}));
+
+const found = vi.hoisted(() => ({ id: 'u2', name: 'Joe', email: 'joe@example.com' }));
+
+/** The user search, reduced to its one result. */
+vi.mock('@/components/shared', async (importActual) => ({
+  ...(await importActual<typeof import('@/components/shared')>()),
+  UserSearchInline: ({ onAdd }: t.UserSearchInlineProps) => (
+    <button type="button" onClick={() => onAdd(found)}>
+      found user
+    </button>
+  ),
 }));
 
 const group: AdminGroup = {
@@ -66,6 +79,42 @@ describe('EditGroupDialog save', () => {
       expect(queryClient.getQueryState(['configPreview', 'user', 'u1'])?.isInvalidated).toBe(true),
     );
     expect(queryClient.getQueryState(['envStatus'])?.isInvalidated).toBe(true);
+  });
+});
+
+describe('EditGroupDialog members', () => {
+  beforeEach(() => {
+    found.id = 'u2';
+    vi.mocked(addGroupMemberFn).mockReset().mockResolvedValue({ success: true });
+    vi.mocked(removeGroupMemberFn).mockReset().mockResolvedValue({ success: true });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <EditGroupDialog group={group} canManage onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+  });
+
+  it('retries only the member changes that failed', async () => {
+    vi.mocked(addGroupMemberFn).mockRejectedValueOnce(new Error('boom'));
+    fireEvent.click(await screen.findByLabelText('com_access_remove_member Jane'));
+    fireEvent.click(screen.getByText('found user'));
+    fireEvent.click(screen.getByRole('button', { name: 'com_ui_save' }));
+    await waitFor(() => expect(addGroupMemberFn).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'com_ui_cancel' })).toBeEnabled(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'com_ui_save' }));
+    await waitFor(() => expect(addGroupMemberFn).toHaveBeenCalledTimes(2));
+    expect(removeGroupMemberFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a member staged for removal who is added again', async () => {
+    found.id = 'u1';
+    fireEvent.click(await screen.findByLabelText('com_access_remove_member Jane'));
+    expect(screen.getByRole('button', { name: 'com_ui_save' })).toBeEnabled();
+    fireEvent.click(screen.getByText('found user'));
+    expect(screen.getByRole('button', { name: 'com_ui_save' })).toBeDisabled();
   });
 });
 

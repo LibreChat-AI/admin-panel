@@ -47,6 +47,8 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
   const refreshScopes = useRefreshScopes();
   const returnFocus = useReturnFocus(!!role);
   const [activeTab, setActiveTab] = useState<EditRoleTab>('details');
+  /** The role as last saved: a rename changes its id, and a later step of that save may still fail. */
+  const [saved, setSaved] = useState(role);
   const [name, setName] = useState(role?.name ?? '');
   const [description, setDescription] = useState(role?.description ?? '');
   const [permissionEdits, setPermissionEdits] = useState<t.PermissionChanges>({});
@@ -57,7 +59,7 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
   const [pendingRemovals, setPendingRemovals] = useState<AdminMember[]>([]);
 
   const roleDetail = useQuery({
-    ...roleQueryOptions(role?.id ?? ''),
+    ...roleQueryOptions(saved?.id ?? ''),
     enabled: !!role,
   });
 
@@ -65,14 +67,14 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
   const { roleRenameMovesProfile } = useConfigFeatures();
   const { data: scopes } = useQuery({ ...availableScopesOptions, enabled: !!role });
   const hasProfile =
-    role != null &&
+    saved != null &&
     (scopes ?? []).some(
-      (scope) => scope.principalType === PrincipalType.ROLE && scope.principalId === role.name,
+      (scope) => scope.principalType === PrincipalType.ROLE && scope.principalId === saved.name,
     );
-  const isRenaming = role != null && name.trim() !== '' && name.trim() !== role.name;
+  const isRenaming = saved != null && name.trim() !== '' && name.trim() !== saved.name;
 
   const membersQuery = useQuery({
-    ...roleMembersQueryOptions(role?.id ?? '', page),
+    ...roleMembersQueryOptions(saved?.id ?? '', page),
     placeholderData: keepPreviousData,
     enabled: !!role,
   });
@@ -83,7 +85,7 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
   const removalIds = new Set(pendingRemovals.map((m) => m.userId));
   const existingIds = [...members.map((m) => m.userId), ...pendingAdditions.map((u) => u.id)];
 
-  const detailsDirty = name !== role?.name || description !== role?.description;
+  const detailsDirty = name !== saved?.name || description !== saved?.description;
   const storedPermissions = roleDetail.data?.permissions;
   const savedPermissions =
     storedPermissions && sharesWithGroups ? withShareGroups(storedPermissions) : storedPermissions;
@@ -96,6 +98,10 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
   const membersDirty = pendingAdditions.length > 0 || pendingRemovals.length > 0;
 
   const addUser = (user: AdminUserSearchResult) => {
+    if (removalIds.has(user.id)) {
+      unstageRemoval(user.id);
+      return;
+    }
     setPendingAdditions((prev) => {
       if (prev.some((u) => u.id === user.id)) return prev;
       return [...prev, user];
@@ -107,6 +113,7 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
   };
 
   const stageRemoval = useCallback((member: AdminMember) => {
+    setPendingAdditions((prev) => prev.filter((u) => u.id !== member.userId));
     setPendingRemovals((prev) => {
       if (prev.some((m) => m.userId === member.userId)) return prev;
       return [...prev, member];
@@ -123,17 +130,28 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
     }: {
       name: string;
     }): Promise<{ roleId: string; name: string }> => {
-      if (!role) throw new Error(localize('com_access_role_unavailable'));
-      let roleId = role.id;
+      if (!saved) throw new Error(localize('com_access_role_unavailable'));
+      let roleId = saved.id;
       if (detailsDirty) {
         const result = await updateRoleFn({
-          data: { id: role.id, name: submittedName, description },
+          data: { id: saved.id, name: submittedName, description },
         });
         roleId = result.role.id;
+        if (roleDetail.data) {
+          queryClient.setQueryData(roleQueryOptions(roleId).queryKey, {
+            ...result.role,
+            permissions: roleDetail.data.permissions,
+          });
+        }
+        setSaved({ ...saved, id: roleId, name: submittedName, description });
       }
       if (permissionsDirty) {
         try {
-          await updateRolePermissionsFn({ data: { id: roleId, permissions: permissionChanges } });
+          const result = await updateRolePermissionsFn({
+            data: { id: roleId, permissions: permissionChanges },
+          });
+          queryClient.setQueryData(roleQueryOptions(roleId).queryKey, result.role);
+          setPermissionEdits({});
         } catch (err) {
           if (detailsDirty) {
             throw new Error(
@@ -151,14 +169,19 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
           removeRoleMemberFn({ data: { roleId, userId: member.userId } }),
         ),
       ]);
-      const failures = memberResults.filter(
-        (r): r is PromiseRejectedResult => r.status === 'rejected',
+      const savedChanges = new Set(
+        [...pendingAdditions, ...pendingRemovals].filter(
+          (_, i) => memberResults[i].status === 'fulfilled',
+        ),
       );
-      if (failures.length > 0) {
+      const failedCount = memberResults.length - savedChanges.size;
+      if (failedCount > 0) {
+        setPendingAdditions((prev) => prev.filter((user) => !savedChanges.has(user)));
+        setPendingRemovals((prev) => prev.filter((member) => !savedChanges.has(member)));
         const parts: string[] = [];
         if (detailsDirty) parts.push(localize('com_access_details_saved'));
         if (permissionsDirty) parts.push(localize('com_access_permissions_saved'));
-        parts.push(localize('com_access_member_ops_failed', { count: failures.length }));
+        parts.push(localize('com_access_member_ops_failed', { count: failedCount }));
         throw new Error(parts.join(', '));
       }
       return { roleId, name: submittedName };
@@ -256,7 +279,7 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
                   {isRenaming && hasProfile && (
                     <RenameProfileNote
                       id="edit-role-rename-note"
-                      name={role.name}
+                      name={saved.name}
                       moves={roleRenameMovesProfile}
                     />
                   )}
