@@ -24,6 +24,7 @@ export type PreviewIgnoreReason =
   | 'secret_rebinding'
   | 'destination_restored'
   | 'env_reference_not_allowed'
+  | 'env_destination_not_allowed'
   | 'invalid_theme'
   | 'tenant_hidden'
   | 'unknown';

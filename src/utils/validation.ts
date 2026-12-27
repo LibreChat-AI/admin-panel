@@ -173,6 +173,8 @@ const ISSUE_MESSAGES: Readonly<Record<string, string>> = {
     'is a private address: use a public one, or ask the operator to add {{address}} to endpoints.allowedAddresses in librechat.yaml',
   custom_unlisted_code_environment:
     'is not the address of a code environment in librechat.yaml: ask the operator to add this environment to endpoints.agents.statefulCodeSessions.environments there',
+  custom_env_destination_not_allowed:
+    "uses an environment variable at an address it isn't paired with: enter your own key, or ask the operator to add the address for {{variable}} to envDestinations in librechat.yaml",
   secret_reentry_required:
     'must be entered again: LibreChat does not send a stored key to a new destination',
   env_reference_not_allowed:
@@ -433,6 +435,11 @@ export function classifyReportedIssue(
       if (reasonCode === 'custom_private_address') {
         return params.address
           ? { code: reasonCode, params: { address: params.address } }
+          : { code };
+      }
+      if (reasonCode === 'custom_env_destination_not_allowed') {
+        return params.variable
+          ? { code: reasonCode, params: { variable: params.variable } }
           : { code };
       }
       return { code: reasonCode && reasonCode in ISSUE_MESSAGES ? reasonCode : code };
