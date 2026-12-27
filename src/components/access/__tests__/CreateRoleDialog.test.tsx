@@ -5,6 +5,8 @@ import type { AdminUserSearchResult } from '@librechat/data-schemas';
 import type * as t from '@/types';
 import { DIALOG_CLOSERS, expectFocusBack, openFrom, renderWithOpener } from '@/test/focus';
 import { addRoleMemberFn, createRoleFn, updateRolePermissionsFn } from '@/server';
+import { BUNDLED_CONFIG_CONTRACT, BUNDLED_CONFIG_RULES } from '@/constants';
+import { ConfigContractContext } from '@/contexts/ContractContext';
 import '@/test/page';
 import { CreateRoleDialog } from '../CreateRoleDialog';
 
@@ -102,10 +104,25 @@ const savePermissions = async ({
   return { role };
 };
 
-async function renderCreate(onClose: () => void) {
+/** A server that has a permission of its own for sharing with groups and roles. */
+const SPLIT_SHARING: t.ConfigContract = {
+  ...BUNDLED_CONFIG_CONTRACT,
+  source: 'server',
+  rules: {
+    ...BUNDLED_CONFIG_RULES,
+    interface: {
+      ...BUNDLED_CONFIG_RULES.interface,
+      permissionSubKeys: ['share', 'shareGroups'],
+    },
+  },
+};
+
+async function renderCreate(onClose: () => void, contract = BUNDLED_CONFIG_CONTRACT) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <CreateRoleDialog open onClose={onClose} />
+      <ConfigContractContext.Provider value={contract}>
+        <CreateRoleDialog open onClose={onClose} />
+      </ConfigContractContext.Provider>
     </QueryClientProvider>,
   );
   fireEvent.change(await screen.findByLabelText('com_access_col_name'), {
@@ -122,6 +139,19 @@ describe('CreateRoleDialog permissions', () => {
     turnOnAgentShare();
     fireEvent.click(screen.getByRole('button', { name: 'com_access_create_role' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('creates a role that shares with people only, naming no lookup', async () => {
+    vi.mocked(createRoleFn).mockResolvedValue({ role });
+    vi.mocked(updateRolePermissionsFn).mockReset().mockImplementation(savePermissions);
+    const onClose = vi.fn();
+    await renderCreate(onClose, SPLIT_SHARING);
+    turnOnAgentShare();
+    fireEvent.click(screen.getByRole('button', { name: 'com_access_create_role' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const [{ data }] = vi.mocked(updateRolePermissionsFn).mock.calls[0];
+    expect(data.permissions.AGENTS).toMatchObject({ SHARE: true, SHARE_GROUPS: false });
+    expect(data.permissions).not.toHaveProperty('PEOPLE_PICKER');
   });
 
   it('finishes a role whose permissions failed without creating it again', async () => {
