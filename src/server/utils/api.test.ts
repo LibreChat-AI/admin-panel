@@ -56,6 +56,21 @@ describe('apiFetch', () => {
     expect(refreshOn401).not.toHaveBeenCalled();
   });
 
+  it.each(['.', '..'])('sends no request for an id of "%s"', async (id) => {
+    ensureFreshBearer.mockResolvedValue('jwt-fresh');
+    await expect(
+      apiFetch(`/api/admin/groups/g1/members/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    ).rejects.toThrow('Invalid identifier');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('accepts dots inside an id and in the query', async () => {
+    ensureFreshBearer.mockResolvedValue('jwt-fresh');
+    fetchMock.mockResolvedValue(jsonResponse(200));
+    await apiFetch('/api/admin/roles/v1..2/members?q=/../');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('passes through the proactive-refresh skew window of 30s', async () => {
     ensureFreshBearer.mockResolvedValueOnce('jwt-fresh');
     fetchMock.mockResolvedValueOnce(jsonResponse(200));
