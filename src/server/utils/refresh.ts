@@ -140,7 +140,11 @@ export async function refreshAdminToken(
   }
 }
 
-const inFlight = new Map<string, Promise<RefreshedTokenset | undefined>>();
+/** How long a renewal answers for the refresh token it replaced: LibreChat's own grace window. */
+const REPLACED_TOKEN_TTL_MS = 60_000;
+
+/** Renewals by the refresh token they started from: running, or recent ones that replaced it. */
+const renewals = new Map<string, Promise<RefreshedTokenset | undefined>>();
 
 /**
  * Build the dedupe key from every discriminator that the upstream refresh
@@ -160,9 +164,11 @@ function buildDedupeKey(
 }
 
 /**
- * Module-scoped dedupe so two concurrent React Query subscribers in a single
- * BFF process don't both consume a rotating refresh token (which would
- * invalidate one of them).
+ * Shares one renewal between the requests of a BFF process that carry the same
+ * refresh token. A rotated token can be used once, so requests sent before the
+ * browser stored the new cookie would present a replaced one: they get the
+ * result of the renewal that replaced it. A token that was not replaced can be
+ * used again, so its result is not kept.
  */
 export function refreshAdminTokenDeduped(
   refreshToken: string,
@@ -170,12 +176,22 @@ export function refreshAdminTokenDeduped(
   userId: string | undefined,
 ): Promise<RefreshedTokenset | undefined> {
   const key = buildDedupeKey(refreshToken, tokenProvider, userId, readTenantHeader());
-  const existing = inFlight.get(key);
+  const existing = renewals.get(key);
   if (existing) return existing;
-  const pending = refreshAdminToken(refreshToken, tokenProvider, userId).finally(() => {
-    inFlight.delete(key);
-  });
-  inFlight.set(key, pending);
+  const forget = () => renewals.delete(key);
+  const pending = refreshAdminToken(refreshToken, tokenProvider, userId).then(
+    (refreshed) => {
+      const replaced = refreshed?.refreshToken && refreshed.refreshToken !== refreshToken;
+      if (replaced) setTimeout(forget, REPLACED_TOKEN_TTL_MS);
+      else forget();
+      return refreshed;
+    },
+    (error: Error) => {
+      forget();
+      throw error;
+    },
+  );
+  renewals.set(key, pending);
   return pending;
 }
 
