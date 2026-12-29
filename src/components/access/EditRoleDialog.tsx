@@ -28,12 +28,14 @@ import {
   changedPermissions,
   withShownShareGroups,
   withPermissionChanges,
+  withStoredPermissions,
 } from '@/utils';
 import {
   useLocalize,
   useReturnFocus,
   useRefreshScopes,
   useConfigFeatures,
+  useAddedPermissions,
   useSharesWithGroups,
 } from '@/hooks';
 import { RolePermissionsPanel } from './RolePermissionsPanel';
@@ -63,6 +65,7 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
     enabled: !!role,
   });
 
+  const addedPermissions = useAddedPermissions();
   const sharesWithGroups = useSharesWithGroups();
   const { roleRenameMovesProfile } = useConfigFeatures();
   const { data: scopes } = useQuery({ ...availableScopesOptions, enabled: !!role });
@@ -86,7 +89,8 @@ export function EditRoleDialog({ role, canManage, onClose }: t.EditRoleDialogPro
   const existingIds = [...members.map((m) => m.userId), ...pendingAdditions.map((u) => u.id)];
 
   const detailsDirty = name !== saved?.name || description !== saved?.description;
-  const storedPermissions = roleDetail.data?.permissions;
+  const storedPermissions =
+    roleDetail.data && withStoredPermissions(roleDetail.data.permissions, addedPermissions);
   const savedPermissions =
     storedPermissions && sharesWithGroups ? withShareGroups(storedPermissions) : storedPermissions;
   const permissions = savedPermissions && withPermissionChanges(savedPermissions, permissionEdits);

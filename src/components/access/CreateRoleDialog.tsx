@@ -5,7 +5,13 @@ import type { AdminUserSearchResult } from '@librechat/data-schemas';
 import type * as t from '@/types';
 import { addRoleMemberFn, createRoleFn, updateRoleFn, updateRolePermissionsFn } from '@/server';
 import { SelectedMemberList, UserSearchInline } from '@/components/shared';
-import { useLocalize, useReturnFocus, useRefreshScopes, useSharesWithGroups } from '@/hooks';
+import {
+  useLocalize,
+  useReturnFocus,
+  useRefreshScopes,
+  useAddedPermissions,
+  useSharesWithGroups,
+} from '@/hooks';
 import { RolePermissionsPanel } from './RolePermissionsPanel';
 import {
   cn,
@@ -13,6 +19,7 @@ import {
   notifySuccess,
   withShareGroups,
   newRolePermissions,
+  withAddedPermissions,
   withPermissionChanges,
 } from '@/utils';
 import { defaultPermissions } from '@/constants';
@@ -27,7 +34,8 @@ export function CreateRoleDialog({ open, onClose }: t.CreateRoleDialogProps) {
   const [description, setDescription] = useState('');
   const sharesWithGroups = useSharesWithGroups();
   const [chosenPermissions, setPermissions] = useState<t.RolePermissions>(defaultPermissions);
-  const permissions = sharesWithGroups ? withShareGroups(chosenPermissions) : chosenPermissions;
+  const knownPermissions = withAddedPermissions(chosenPermissions, useAddedPermissions());
+  const permissions = sharesWithGroups ? withShareGroups(knownPermissions) : knownPermissions;
   const [selectedUsers, setSelectedUsers] = useState<AdminUserSearchResult[]>([]);
   const [error, setError] = useState('');
   /** The role once created: a later step of the save may fail, and the next attempt continues it. */

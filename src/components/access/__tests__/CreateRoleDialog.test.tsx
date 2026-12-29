@@ -30,13 +30,14 @@ vi.mock('@/hooks', async () => {
     await vi.importActual<typeof import('@/hooks/config/scope')>('@/hooks/config/scope');
   const { useReturnFocus } =
     await vi.importActual<typeof import('@/hooks/dialogs')>('@/hooks/dialogs');
-  const { useSharesWithGroups } =
+  const { useAddedPermissions, useSharesWithGroups } =
     await vi.importActual<typeof import('@/hooks/config/contract')>('@/hooks/config/contract');
   return {
     useLocalize: () => (key: string, options?: Record<string, string | number>) =>
       options ? `${key}(${Object.values(options).join(',')})` : key,
     useRefreshScopes,
     useReturnFocus,
+    useAddedPermissions,
     useSharesWithGroups,
   };
 });
@@ -152,6 +153,40 @@ describe('CreateRoleDialog permissions', () => {
     const [{ data }] = vi.mocked(updateRolePermissionsFn).mock.calls[0];
     expect(data.permissions.AGENTS).toMatchObject({ SHARE: true, SHARE_GROUPS: false });
     expect(data.permissions).not.toHaveProperty('PEOPLE_PICKER');
+  });
+
+  it('sends the rights only a newer server has, off unless chosen', async () => {
+    vi.mocked(createRoleFn).mockResolvedValue({ role });
+    vi.mocked(updateRolePermissionsFn).mockReset().mockImplementation(savePermissions);
+    const onClose = vi.fn();
+    await renderCreate(onClose, {
+      ...SPLIT_SHARING,
+      rules: {
+        ...SPLIT_SHARING.rules,
+        interface: {
+          ...SPLIT_SHARING.rules.interface,
+          permissionFields: ['projects'],
+          permissionSubKeys: ['shareGroups', 'shareChats'],
+        },
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /com_perm_type_PROJECTS/ }));
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'com_perm_type_PROJECTS: com_perm_USE', hidden: true }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'com_access_create_role' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const [{ data }] = vi.mocked(updateRolePermissionsFn).mock.calls[0];
+    expect(data.permissions.PROJECTS).toEqual({
+      USE: true,
+      CREATE: false,
+      SHARE: false,
+      SHARE_GROUPS: false,
+      SHARE_PUBLIC: false,
+      SHARE_CHATS: false,
+    });
+    expect(data.permissions).not.toHaveProperty('ARTIFACTS');
+    expect(data.permissions.MARKETPLACE).toEqual({ USE: false });
   });
 
   it('finishes a role whose permissions failed without creating it again', async () => {
