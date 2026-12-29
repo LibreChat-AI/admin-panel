@@ -2,8 +2,9 @@ import { createServerOnlyFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import type * as t from '@/types';
 import { clearAdminSession, ensureFreshBearer, refreshOn401 } from './refresh';
-import { getApiBaseUrl, getServerApiUrl } from './url';
 import { SESSION_ERROR_HEADER, TERMS_NOT_ACCEPTED_CODE } from '@/constants';
+import { getApiBaseUrl, getServerApiUrl } from './url';
+import { fetchLibreChat } from './librechat';
 import { describeApiError } from '@/utils';
 import { useAppSession } from '../session';
 
@@ -66,13 +67,13 @@ async function fetchWithSession(path: string, init?: RequestInit): Promise<Respo
     },
   });
 
-  const response = await fetch(url, buildInit(initialToken));
+  const response = await fetchLibreChat(url, buildInit(initialToken));
   if (response.status !== 401) {
     return response;
   }
 
   const refreshedToken = await refreshOn401();
-  const retried = await fetch(url, buildInit(refreshedToken));
+  const retried = await fetchLibreChat(url, buildInit(refreshedToken));
   if (retried.status === 401) {
     await clearAdminSession(await useAppSession());
     throw new Error('OPENID_SESSION_ENDED');

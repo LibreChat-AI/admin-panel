@@ -18,6 +18,7 @@ import { readTenantHeader, tenantHeaders } from './utils/tenant';
 import { getApiBaseUrl, getServerApiUrl } from './utils/url';
 import { useAppSession, getSessionConfig } from './session';
 import { buildOAuthExchangePayload } from './utils/oauth';
+import { fetchLibreChat } from './utils/librechat';
 
 /** Extract a named cookie value from `set-cookie` response headers. */
 function extractCookieValue(response: Response, name: string): string | undefined {
@@ -146,7 +147,7 @@ export const adminLoginFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }): Promise<t.AdminLoginResult> => {
     try {
-      const response = await fetch(`${getServerApiUrl()}/api/admin/login/local`, {
+      const response = await fetchLibreChat(`${getServerApiUrl()}/api/admin/login/local`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...tenantHeaders() },
         body: JSON.stringify(data),
@@ -193,7 +194,7 @@ export const adminVerify2FAFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }): Promise<t.AuthResult> => {
     try {
-      const response = await fetch(`${getServerApiUrl()}/api/auth/2fa/verify-temp`, {
+      const response = await fetchLibreChat(`${getServerApiUrl()}/api/auth/2fa/verify-temp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...tenantHeaders() },
         body: JSON.stringify({ tempToken: data.tempToken, token: data.totpCode }),
@@ -204,7 +205,7 @@ export const adminVerify2FAFn = createServerFn({ method: 'POST' })
       }
 
       const verifyData = (await response.json()) as t.TwoFAVerifyResponse;
-      const adminVerifyResponse = await fetch(`${getServerApiUrl()}/api/admin/verify`, {
+      const adminVerifyResponse = await fetchLibreChat(`${getServerApiUrl()}/api/admin/verify`, {
         headers: { Authorization: `Bearer ${verifyData.token}` },
       });
 
@@ -263,7 +264,7 @@ export const verifyAdminTokenFn = createServerFn({ method: 'GET' })
       if (refreshOnEntry || needsRevalidation) {
         let response: Response | undefined;
         if (!refreshOnEntry) {
-          response = await fetch(`${getServerApiUrl()}/api/admin/verify`, {
+          response = await fetchLibreChat(`${getServerApiUrl()}/api/admin/verify`, {
             headers: { Authorization: `Bearer ${token}` },
           });
         }
@@ -281,7 +282,7 @@ export const verifyAdminTokenFn = createServerFn({ method: 'GET' })
             refreshToken: refreshed.refreshToken ?? refreshToken,
             expiresAt: refreshed.expiresAt,
           });
-          response = await fetch(`${getServerApiUrl()}/api/admin/verify`, {
+          response = await fetchLibreChat(`${getServerApiUrl()}/api/admin/verify`, {
             headers: { Authorization: `Bearer ${refreshed.token}` },
           });
         }
@@ -351,7 +352,7 @@ async function signOutUpstream(
   const isPasswordSession = !tokenProvider || tokenProvider === 'librechat';
   const sessionToken = isPasswordSession ? refreshToken : undefined;
   const signOut = (bearer: string, refresh?: string) =>
-    fetch(`${getServerApiUrl()}/api/auth/logout`, {
+    fetchLibreChat(`${getServerApiUrl()}/api/auth/logout`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${bearer}`,
@@ -410,7 +411,7 @@ export const getCurrentUserFn = createServerFn({ method: 'GET' }).handler(async 
 async function fetchSsoStartupConfig(): Promise<t.SsoStartupConfig | undefined> {
   const configUrl = `${getServerApiUrl()}/api/config`;
   try {
-    const response = await fetch(configUrl, { headers: tenantHeaders() });
+    const response = await fetchLibreChat(configUrl, { headers: tenantHeaders() });
     if (!response.ok) {
       console.warn('[ssoProvidersFn] Startup config request failed:', response.status, configUrl);
       return undefined;
@@ -430,7 +431,7 @@ async function fetchSsoStartupConfig(): Promise<t.SsoStartupConfig | undefined> 
 async function checkSsoProvider(id: t.SsoProviderId): Promise<boolean> {
   const checkUrl = `${getServerApiUrl()}${ssoStartPath(id)}/check`;
   try {
-    const response = await fetch(checkUrl, { headers: tenantHeaders() });
+    const response = await fetchLibreChat(checkUrl, { headers: tenantHeaders() });
     if (!response.ok) {
       console.warn(`[ssoProvidersFn] ${id} check failed:`, response.status, checkUrl);
     }
@@ -542,7 +543,7 @@ export const oauthExchangeFn = createServerFn({ method: 'POST' })
         return failure('sso_verifier_lost');
       }
 
-      const response = await fetch(`${getServerApiUrl()}/api/admin/oauth/exchange`, {
+      const response = await fetchLibreChat(`${getServerApiUrl()}/api/admin/oauth/exchange`, {
         method: 'POST',
         headers,
         body: exchangeBody,
