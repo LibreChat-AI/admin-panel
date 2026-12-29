@@ -45,7 +45,7 @@
     "input-otp": "^1.5.0",
     "iron-webcrypto": "2.0.0",
     "js-yaml": "^4.3.3",
-    "librechat-data-provider": "^0.8.531",
+    "librechat-data-provider": "0.8.531",
     "lodash": "4.18.1",
     "lucide-react": "^1.95.0",
     "mongoose": "8.24.10",
