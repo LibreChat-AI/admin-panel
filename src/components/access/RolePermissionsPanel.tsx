@@ -3,19 +3,22 @@ import { Switch } from '@clickhouse/click-ui';
 import { PermissionTypes } from 'librechat-data-provider';
 import type * as t from '@/types';
 import { SelectAllHeader } from '@/components/shared';
-import { PERMISSION_TYPE_SCHEMA } from '@/constants';
+import { ADDED_TYPE_FIELDS } from '@/constants';
 import { useLocalize } from '@/hooks';
 import { cn, permissionFlags } from '@/utils';
 
-const PERMISSION_TYPE_ORDER: PermissionTypes[] = [
+const PERMISSION_TYPE_ORDER: t.RolePermissionType[] = [
   PermissionTypes.PROMPTS,
   PermissionTypes.AGENTS,
   PermissionTypes.MEMORIES,
   PermissionTypes.MCP_SERVERS,
   PermissionTypes.REMOTE_AGENTS,
   PermissionTypes.SKILLS,
+  'ARTIFACTS',
+  'PROJECTS',
   PermissionTypes.SHARED_LINKS,
   PermissionTypes.SCHEDULES,
+  'AGENT_EVENTS',
   PermissionTypes.BOOKMARKS,
   PermissionTypes.MULTI_CONVO,
   PermissionTypes.TEMPORARY_CHAT,
@@ -27,21 +30,23 @@ const PERMISSION_TYPE_ORDER: PermissionTypes[] = [
   PermissionTypes.MARKETPLACE,
 ];
 
-const multiPermTypes = PERMISSION_TYPE_ORDER.filter((pt) => PERMISSION_TYPE_SCHEMA[pt].length > 1);
-const singlePermTypes = PERMISSION_TYPE_ORDER.filter(
-  (pt) => PERMISSION_TYPE_SCHEMA[pt].length === 1,
-);
-
 export function RolePermissionsPanel({
   permissions,
   onChange,
   disabled,
 }: t.RolePermissionsPanelProps) {
   const localize = useLocalize();
-  const [collapsed, setCollapsed] = useState<Set<PermissionTypes>>(() => new Set(multiPermTypes));
+  const [expanded, setExpanded] = useState<ReadonlySet<t.RolePermissionType>>(new Set());
+  const types = PERMISSION_TYPE_ORDER.filter(
+    (type) => permissions[type] || !(type in ADDED_TYPE_FIELDS),
+  );
+  const isMulti = (type: t.RolePermissionType) =>
+    permissionFlags(type, permissions[type]).length > 1;
+  const multiPermTypes = types.filter(isMulti);
+  const singlePermTypes = types.filter((type) => !isMulti(type));
 
-  const toggleCollapsed = (type: PermissionTypes) => {
-    setCollapsed((prev) => {
+  const toggleExpanded = (type: t.RolePermissionType) => {
+    setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(type)) next.delete(type);
       else next.add(type);
@@ -49,13 +54,13 @@ export function RolePermissionsPanel({
     });
   };
 
-  const handleToggle = (type: PermissionTypes, perm: string, value: boolean) => {
+  const handleToggle = (type: t.RolePermissionType, perm: string, value: boolean) => {
     const updated = { ...permissions };
     updated[type] = { ...updated[type], [perm]: value };
     onChange(updated);
   };
 
-  const handleToggleAll = (type: PermissionTypes, value: boolean) => {
+  const handleToggleAll = (type: t.RolePermissionType, value: boolean) => {
     const updated = { ...permissions };
     const perms = permissionFlags(type, permissions[type]);
     const section: Record<string, boolean> = {};
@@ -64,7 +69,7 @@ export function RolePermissionsPanel({
     onChange(updated);
   };
 
-  const descKey = (type: PermissionTypes) => `com_perm_desc_${type}`;
+  const descKey = (type: t.RolePermissionType) => `com_perm_desc_${type}`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -74,7 +79,7 @@ export function RolePermissionsPanel({
           const section = permissions[type] ?? {};
           const perms = permissionFlags(type, section);
           const allEnabled = perms.every((p) => section[p] === true);
-          const isOpen = !collapsed.has(type);
+          const isOpen = expanded.has(type);
           const description = localize(descKey(type));
           const hasDescription = description !== descKey(type);
           const label = localize(`com_perm_type_${type}`);
@@ -84,7 +89,7 @@ export function RolePermissionsPanel({
             <div key={type} className="rounded-lg border border-(--cui-color-stroke-default)">
               <SelectAllHeader
                 open={isOpen}
-                onToggle={() => toggleCollapsed(type)}
+                onToggle={() => toggleExpanded(type)}
                 controls={panelId}
                 label={label}
                 description={hasDescription ? description : undefined}
@@ -148,8 +153,8 @@ export function RolePermissionsPanel({
             }
           >
             {singlePermTypes.map((type) => {
-              const perm = PERMISSION_TYPE_SCHEMA[type][0];
               const section = permissions[type] ?? {};
+              const [perm] = permissionFlags(type, section);
               const switchId = `perm-${type}-${perm}`;
               return (
                 <label
