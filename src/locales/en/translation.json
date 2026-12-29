@@ -3886,7 +3886,7 @@
   "com_perm_desc_MCP_SERVERS": "Connect and manage MCP tool servers",
   "com_perm_desc_REMOTE_AGENTS": "Connect and manage remote agent endpoints",
   "com_perm_desc_SKILLS": "Create, share, and use agent skills",
-  "com_perm_desc_ARTIFACTS": "Use, create, and share artifacts of the library",
+  "com_perm_desc_ARTIFACTS": "Use, create, and share artifacts in the library",
   "com_perm_desc_PROJECTS": "Use, create, and share chat projects",
   "com_perm_desc_SHARED_LINKS": "Create and share conversation share links",
   "com_perm_desc_SCHEDULES": "Create and run scheduled agent tasks",
