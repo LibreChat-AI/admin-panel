@@ -32,7 +32,7 @@ vi.mock('@/hooks', async () => {
     await vi.importActual<typeof import('@/hooks/config/scope')>('@/hooks/config/scope');
   const { useReturnFocus } =
     await vi.importActual<typeof import('@/hooks/dialogs')>('@/hooks/dialogs');
-  const { useSharesWithGroups } =
+  const { useAddedPermissions, useSharesWithGroups } =
     await vi.importActual<typeof import('@/hooks/config/contract')>('@/hooks/config/contract');
   return {
     useLocalize: () => (key: string, options?: Record<string, string | number>) =>
@@ -40,6 +40,7 @@ vi.mock('@/hooks', async () => {
     useConfigFeatures: () => state.features,
     useRefreshScopes,
     useReturnFocus,
+    useAddedPermissions,
     useSharesWithGroups,
   };
 });
@@ -428,6 +429,83 @@ describe('EditRoleDialog sharing with groups', () => {
     fireEvent.click(screen.getByRole('switch', { name: SHARE }));
     expect(screen.queryByRole('switch', { name: SHARE_GROUPS })).not.toBeInTheDocument();
     await expectSaved({ AGENTS: { SHARE: true } });
+  });
+});
+
+describe('EditRoleDialog rights of newer servers', () => {
+  async function openPermissions(permissionFields: string[], permissionSubKeys: string[]) {
+    const contract: t.ConfigContract = {
+      ...BUNDLED_CONFIG_CONTRACT,
+      source: 'server',
+      rules: {
+        ...BUNDLED_CONFIG_RULES,
+        interface: { ...BUNDLED_CONFIG_RULES.interface, permissionFields, permissionSubKeys },
+      },
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ConfigContractContext.Provider value={contract}>
+          <EditRoleDialog role={role} canManage onClose={vi.fn()} />
+        </ConfigContractContext.Provider>
+      </QueryClientProvider>,
+    );
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'com_access_tab_permissions' }));
+    await screen.findByRole('button', { name: /^com_perm_type_AGENTS/ });
+  }
+
+  const open = (type: string) =>
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^com_perm_type_${type}`) }));
+  const flag = (type: string, name: string) =>
+    screen.getByRole('switch', { name: `com_perm_type_${type}: com_perm_${name}` });
+
+  beforeEach(() => {
+    state.permissions = {};
+    vi.mocked(updateRolePermissionsFn).mockReset().mockResolvedValue({ role });
+  });
+
+  it('lists them for a role stored before they existed, as LibreChat applies them', async () => {
+    await openPermissions(
+      ['artifacts', 'projects', 'agentEvents'],
+      ['shareGroups', 'shareChats', 'publish'],
+    );
+    for (const type of ['ARTIFACTS', 'PROJECTS', 'AGENT_EVENTS', 'MARKETPLACE']) open(type);
+    expect(flag('PROJECTS', 'USE')).toBeChecked();
+    expect(flag('PROJECTS', 'CREATE')).toBeChecked();
+    expect(flag('PROJECTS', 'SHARE_CHATS')).not.toBeChecked();
+    expect(flag('ARTIFACTS', 'USE')).not.toBeChecked();
+    expect(flag('ARTIFACTS', 'SHARE_GROUPS')).not.toBeChecked();
+    expect(flag('AGENT_EVENTS', 'CREATE')).not.toBeChecked();
+
+    fireEvent.click(flag('PROJECTS', 'USE'));
+    fireEvent.click(flag('MARKETPLACE', 'PUBLISH'));
+    fireEvent.click(screen.getByRole('button', { name: 'com_ui_save' }));
+    await waitFor(() =>
+      expect(updateRolePermissionsFn).toHaveBeenCalledWith({
+        data: {
+          id: role.id,
+          permissions: { PROJECTS: { USE: false }, MARKETPLACE: { PUBLISH: true } },
+        },
+      }),
+    );
+  });
+
+  it('shows the stored value where a role has one', async () => {
+    state.permissions = { PROJECTS: { USE: false }, ARTIFACTS: { USE: true } };
+    await openPermissions(['artifacts', 'projects'], []);
+    open('ARTIFACTS');
+    open('PROJECTS');
+    expect(flag('ARTIFACTS', 'USE')).toBeChecked();
+    expect(flag('PROJECTS', 'USE')).not.toBeChecked();
+    expect(flag('PROJECTS', 'CREATE')).toBeChecked();
+    expect(screen.queryByRole('switch', { name: /com_perm_SHARE_CHATS/ })).not.toBeInTheDocument();
+  });
+
+  it('leaves them out on a server that does not have them', async () => {
+    await openPermissions(['agents'], ['share']);
+    expect(
+      screen.queryByRole('button', { name: /com_perm_type_(ARTIFACTS|PROJECTS|AGENT_EVENTS)/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'com_perm_type_MARKETPLACE' })).toBeVisible();
   });
 });
 
