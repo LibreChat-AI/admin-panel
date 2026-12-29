@@ -2,6 +2,7 @@ import { Glob } from 'bun';
 import { join } from 'node:path';
 import { watchMemory, createRequestObserver, parseMemoryThresholdsMb } from './src/server/logging';
 import { metricsResponse } from './src/server/metrics';
+import { parseTrustedProxies, describeTrustedProxies } from './src/server/proxy';
 
 const CLIENT_DIR = join(import.meta.dir, 'dist', 'client');
 const SERVER_ENTRY = new URL('./dist/server/server.js', import.meta.url);
@@ -23,6 +24,19 @@ if (env.NODE_ENV !== 'development') {
     process.exit(1);
   }
 }
+
+function readTrustedProxies(): number | undefined {
+  try {
+    return parseTrustedProxies(env.ADMIN_PANEL_TRUST_PROXY);
+  } catch (error) {
+    console.error(
+      `[admin-panel] ${error instanceof Error ? error.message : error} Refusing to start.`,
+    );
+    process.exit(1);
+  }
+}
+
+const trustedProxies = readTrustedProxies();
 
 const ONE_DAY = 86400;
 const rawMaxAge = Number(env.ADMIN_PANEL_STATIC_CACHE_MAX_AGE ?? env.STATIC_CACHE_MAX_AGE);
@@ -126,6 +140,8 @@ const server = Bun.serve({
     '/health': () => new Response('ok'),
     ...(BASE_PATH ? { [`${BASE_PATH}`]: () => Response.redirect(`${BASE_PATH}/`, 302) } : {}),
     '/*': async (req) => {
+      // `getRequestIP()` in the server functions reads this field, which no header can set.
+      Object.defineProperty(req, 'ip', { value: server.requestIP(req)?.address });
       const url = new URL(req.url);
       const metricsPath =
         BASE_PATH && url.pathname.startsWith(BASE_PATH)
@@ -145,6 +161,8 @@ const server = Bun.serve({
 watchMemory(parseMemoryThresholdsMb(env.ADMIN_PANEL_MEMORY_LOG_THRESHOLDS_MB));
 
 console.log(`Admin panel listening on http://localhost:${server.port}${BASE_PATH}/`);
+
+console.log(`[admin-panel] ${describeTrustedProxies(trustedProxies)}`);
 
 if (!process.env.ADMIN_PANEL_METRICS_SECRET) {
   console.warn(

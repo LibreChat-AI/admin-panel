@@ -52,6 +52,7 @@ docker compose down     # stop
 | `ADMIN_SESSION_IDLE_TIMEOUT_MS` | No                                  | `1800000` (30 min)                                                               | Session idle timeout in ms                                                                      |
 | `SESSION_COOKIE_SECURE`         | No                                  | `true` in production, `false` otherwise                                          | Set `false` only for plain-HTTP deployments so the browser keeps the admin session cookie       |
 | `ADMIN_PANEL_TRUSTED_ORIGINS`   | No                                  | None (only the panel's own origin)                                               | Comma-separated public origins allowed to call server functions; see the note below             |
+| `ADMIN_PANEL_TRUST_PROXY`       | No                                  | None (addresses are not passed on)                                               | Number of proxies in front of the panel; see the note below                                     |
 
 Admin SSO returns through LibreChat's admin callback routes, which the
 identity provider must accept in addition to LibreChat's own user-login
@@ -76,6 +77,16 @@ panel compares the `Origin`/`Referer` header with the `Host` it received. Behind
 a reverse proxy, either forward the original `Host` including its port (nginx:
 `proxy_set_header Host $http_host;`) or list the public origin in
 `ADMIN_PANEL_TRUSTED_ORIGINS` (e.g. `http://admin.example.com:8080`).
+
+LibreChat sees every visitor of the panel under the panel's own address unless
+`ADMIN_PANEL_TRUST_PROXY` is set. With it, the panel passes each visitor's
+address on, so LibreChat counts its sign-in limits per visitor and records that
+address in the audit log. Set it to the number of proxies in front of the panel,
+or to `0` when browsers reach the panel directly. LibreChat uses the address when
+its own `TRUST_PROXY` is 1 or more and `API_SERVER_URL` reaches it directly, for
+example at `http://api:3080`. Set the exact number: with a higher one,
+the address is not the one your proxy recorded. The panel does not start with
+anything but a whole number.
 
 #### Standalone Docker build
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { TWO_FACTOR_ENROLLMENT_REQUIRED_CODE } from 'librechat-data-provider';
 import type * as t from '@/types';
 import { readTenantHeader, tenantHeaders } from './tenant';
+import { fetchLibreChat } from './librechat';
 import { SSO_PROVIDERS } from '@/constants';
 import { useAppSession } from '../session';
 import { getServerApiUrl } from './url';
@@ -78,7 +79,7 @@ async function refreshSsoSession(
     console.warn(`[refreshAdminToken] ${provider} refresh requires user id; aborting`);
     return undefined;
   }
-  const response = await fetch(`${getServerApiUrl()}/api/admin/oauth/refresh`, {
+  const response = await fetchLibreChat(`${getServerApiUrl()}/api/admin/oauth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...tenantHeaders() },
     body: JSON.stringify({ refresh_token: refreshToken, user_id: userId, provider }),
@@ -91,7 +92,7 @@ async function refreshPasswordSession(
   refreshToken: string,
 ): Promise<RefreshedTokenset | undefined> {
   const url = `${getServerApiUrl()}/api/auth/refresh`;
-  const response = await fetch(url, {
+  const response = await fetchLibreChat(url, {
     method: 'POST',
     headers: { Cookie: `refreshToken=${refreshToken}`, ...tenantHeaders() },
     redirect: 'manual',
