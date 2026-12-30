@@ -7,7 +7,7 @@ import {
   deepSerializeKVPairs,
 } from '@/utils';
 import { isConfigValueEqual, normalizeForSave } from '../edits';
-import { identityKeyFor } from './diff';
+import { identityKeyFor, matchEntries } from './diff';
 
 const INDEX_SEGMENT_RE = /^\d+$/;
 
@@ -62,13 +62,16 @@ export function revertAt(
   return baseline;
 }
 
+/** The entry with an identity: the one at `position` when several share it, else the first. */
 function findByIdentity(
   list: t.ConfigValue[],
   key: string | undefined,
   identity: string | undefined,
+  position: number,
 ): { index: number; value: t.ConfigValue } | undefined {
   if (!key || identity == null) return undefined;
-  const index = list.findIndex((entry) => isConfigRecord(entry) && entry[key] === identity);
+  const isNamed = (entry: t.ConfigValue) => isConfigRecord(entry) && entry[key] === identity;
+  const index = isNamed(list[position]) ? position : list.findIndex(isNamed);
   return index === -1 ? undefined : { index, value: list[index] };
 }
 
@@ -88,30 +91,37 @@ function revertListEntry(
 
   if (item.path === item.collectionPath) {
     if (!key) return baseline;
+    const matched = matchEntries(baseline, pending, key);
     const rank = new Map(baseline.map((entry, i) => [isConfigRecord(entry) ? entry[key] : i, i]));
     const ranked = (entry: t.ConfigValue) =>
       rank.get(isConfigRecord(entry) ? entry[key] : undefined) ?? Number.MAX_SAFE_INTEGER;
-    return [...pending].sort((a, b) => ranked(a) - ranked(b));
+    return pending
+      .map((entry, i) => ({ entry, rank: matched[i] ?? ranked(entry) }))
+      .sort((a, b) => a.rank - b.rank)
+      .map(({ entry }) => entry);
   }
 
   if (item.kind === 'added' && item.path === entryPath) {
-    const match = findByIdentity(pending, key, item.entryIdentity);
+    const match = findByIdentity(pending, key, item.entryIdentity, position);
     const index = match?.index ?? position;
     return pending.filter((_, i) => i !== index);
   }
 
   if (item.kind === 'removed' && item.path === entryPath) {
-    const restored = findByIdentity(baseline, key, item.entryIdentity)?.value ?? item.before;
+    const restored =
+      findByIdentity(baseline, key, item.entryIdentity, position)?.value ?? item.before;
     const next = [...pending];
     next.splice(Math.min(position, next.length), 0, restored);
     return next;
   }
 
-  const current = findByIdentity(pending, key, item.entryIdentity);
+  const current = findByIdentity(pending, key, item.entryIdentity, position);
   const index = current?.index ?? position;
-  const previous =
-    findByIdentity(baseline, key, item.previousIdentity ?? item.entryIdentity)?.value ??
-    baseline[position];
+  const from =
+    matchEntries(baseline, pending, key)[index] ??
+    findByIdentity(baseline, key, item.previousIdentity ?? item.entryIdentity, position)?.index ??
+    position;
+  const previous = baseline[from];
   const next = [...pending];
   if (item.kind === 'renamed' && item.path === entryPath && key) {
     next[index] = revertAt(pending[index], previous, [key]);
