@@ -16,7 +16,8 @@ export interface NavItem {
   labelKey: string;
   path: string;
   icon: IconName;
-  capability?: string | string[];
+  /** Any one of the entries is enough; an entry that is a list needs all of its own. */
+  capability?: string | readonly (string | readonly string[])[];
 }
 
 export interface HeaderProps {

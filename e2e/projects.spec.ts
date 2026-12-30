@@ -30,6 +30,7 @@ test.describe('Projects of a person', () => {
     await dialog.getByRole('radio', { name: 'Alice Chen' }).check();
     await dialog.getByRole('button', { name: 'Make owner' }).click();
     await expect(list.getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByRole('combobox')).toBeFocused();
   });
 
   test('deletes a project after asking', async ({ page }) => {
@@ -43,5 +44,6 @@ test.describe('Projects of a person', () => {
     await expect(confirm).toContainText('1 person or group loses it');
     await confirm.getByRole('button', { name: 'Delete' }).click();
     await expect(list.getByText('Quarterly report')).toHaveCount(0);
+    await expect(page.getByRole('combobox')).toBeFocused();
   });
 });

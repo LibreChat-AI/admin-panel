@@ -166,6 +166,13 @@ export function CommandMenu({ open, onOpenChange }: t.CommandMenuProps) {
       keywords: ['access', 'roles', 'permissions'],
       onSelect: () => navigateTo('/access', { tab: 'roles' }),
     },
+    {
+      id: 'access-projects',
+      icon: 'user',
+      label: localize('com_projects_title'),
+      keywords: ['access', 'projects', 'owner'],
+      onSelect: () => navigateTo('/access', { tab: 'projects' }),
+    },
   ];
 
   const actions: t.StaticCommand[] = [

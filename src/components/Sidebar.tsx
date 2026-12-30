@@ -4,11 +4,11 @@ import { Icon, Dropdown } from '@clickhouse/click-ui';
 import { Link, useRouter } from '@tanstack/react-router';
 import type * as t from '@/types';
 import { useStripAriaExpanded, useCapabilities, useLocalize } from '@/hooks';
-import { getInitials, isFocusLost, cn } from '@/utils';
+import { getInitials, isFocusLost, maySee, cn } from '@/utils';
 import { DecorativeIcon } from '@/components/shared';
 import libreChatLogo from '@/assets/librechat.svg';
 import { SettingsDialog } from './SettingsDialog';
-import { SystemCapabilities } from '@/constants';
+import { ACCESS_CAPABILITIES, SystemCapabilities } from '@/constants';
 import { adminLogoutFn } from '@/server';
 
 const navItems: t.NavItem[] = [
@@ -30,7 +30,7 @@ const navItems: t.NavItem[] = [
     labelKey: 'com_nav_access',
     path: '/access',
     icon: 'user',
-    capability: [SystemCapabilities.READ_ROLES, SystemCapabilities.READ_GROUPS],
+    capability: ACCESS_CAPABILITIES,
   },
   { labelKey: 'com_nav_grants', path: '/grants', icon: 'lock' },
   { labelKey: 'com_nav_help', path: '/help', icon: 'question' },
@@ -63,11 +63,7 @@ export function Sidebar({ user, collapsed, onToggle }: t.SidebarProps) {
   /** An item was chosen: it may move focus itself (Settings opens a dialog), so closing leaves it be. */
   const chosenRef = useRef(false);
 
-  const visibleItems = navItems.filter((item) => {
-    if (!item.capability) return true;
-    if (Array.isArray(item.capability)) return item.capability.some((c) => hasCapability(c));
-    return hasCapability(item.capability);
-  });
+  const visibleItems = navItems.filter((item) => maySee(item.capability, hasCapability));
 
   const isActive = (path: string) =>
     path === '/' ? currentPath === '/' : currentPath.startsWith(path);

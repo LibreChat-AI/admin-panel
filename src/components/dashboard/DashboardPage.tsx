@@ -3,7 +3,8 @@ import { Icon } from '@clickhouse/click-ui';
 import { Link } from '@tanstack/react-router';
 import type * as t from '@/types';
 import { useCapabilities, useLocalize } from '@/hooks';
-import { SystemCapabilities } from '@/constants';
+import { ACCESS_CAPABILITIES, SystemCapabilities } from '@/constants';
+import { maySee } from '@/utils';
 
 const QUICK_LINKS: (t.NavItem & { descKey: string })[] = [
   {
@@ -18,7 +19,7 @@ const QUICK_LINKS: (t.NavItem & { descKey: string })[] = [
     path: '/access',
     icon: 'user',
     descKey: 'com_dash_access_desc',
-    capability: [SystemCapabilities.READ_ROLES, SystemCapabilities.READ_GROUPS],
+    capability: ACCESS_CAPABILITIES,
   },
   {
     labelKey: 'com_nav_grants',
@@ -42,12 +43,7 @@ export function DashboardPage() {
     typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent);
 
   const visibleLinks = useMemo(
-    () =>
-      QUICK_LINKS.filter((link) => {
-        if (!link.capability) return true;
-        if (Array.isArray(link.capability)) return link.capability.some((c) => hasCapability(c));
-        return hasCapability(link.capability);
-      }),
+    () => QUICK_LINKS.filter((link) => maySee(link.capability, hasCapability)),
     [hasCapability],
   );
 

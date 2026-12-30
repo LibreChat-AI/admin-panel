@@ -100,6 +100,24 @@ describe('HandOverPanel', () => {
     expect(server.handOver).toHaveBeenCalledWith({ data: { projectId: 'p-1', userId: 'u-milo' } });
   });
 
+  it('keeps the choice as it is while it is saved', async () => {
+    let finish: (result: t.HandOverResult) => void = () => {};
+    server.handOver.mockReturnValue(
+      new Promise<t.HandOverResult>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const onDone = panel();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Milo' }));
+    fireEvent.click(make());
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Eva' }).disabled).toBe(true),
+    );
+    finish({ ok: true });
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(server.handOver).toHaveBeenCalledTimes(1);
+  });
+
   it('explains a refusal and forgets it with another choice', async () => {
     server.handOver.mockResolvedValue({ ok: false, code: 'limit' });
     const onDone = panel();

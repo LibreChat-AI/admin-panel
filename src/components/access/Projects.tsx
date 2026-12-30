@@ -107,10 +107,11 @@ export function HandOverPanel({ project, ownerId, ownerName, onDone }: t.HandOve
   const handOver = useMutation({
     mutationFn: (person: t.ProjectPerson) =>
       handOverProjectFn({ data: { projectId: project.id, userId: person.id } }),
-    onSuccess: (result, person) => {
+    onSuccess: async (result, person) => {
       if (!result.ok) return;
-      void queryClient.invalidateQueries({ queryKey: ['ownedProjects', ownerId] });
       void queryClient.invalidateQueries({ queryKey: ['ownedProjects', person.id] });
+      /** The row that opened this is gone before it closes, so focus does not go back to it. */
+      await queryClient.invalidateQueries({ queryKey: ['ownedProjects', ownerId] });
       notifySuccess(localize('com_projects_done', { name: person.name, project: project.name }));
       onDone();
     },
@@ -149,6 +150,7 @@ export function HandOverPanel({ project, ownerId, ownerName, onDone }: t.HandOve
                 type="radio"
                 name="new-owner"
                 checked={chosen?.id === person.id}
+                disabled={handOver.isPending}
                 onChange={() => {
                   handOver.reset();
                   setChosen(person);

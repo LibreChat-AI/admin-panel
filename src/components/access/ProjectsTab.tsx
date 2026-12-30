@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Dialog } from '@clickhouse/click-ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AdminUserSearchResult } from '@librechat/data-schemas';
@@ -17,7 +17,10 @@ export function ProjectsTab() {
   const [owner, setOwner] = useState<AdminUserSearchResult | null>(null);
   const [handing, setHanding] = useState<t.OwnedProject | null>(null);
   const [deleting, setDeleting] = useState<t.OwnedProject | null>(null);
-  const returnFocus = useReturnFocus(!!handing);
+  const searchRef = useRef<HTMLDivElement>(null);
+  /** Where focus goes when the project whose button opened a dialog is no longer listed. */
+  const searchField = useCallback(() => searchRef.current?.querySelector('input') ?? null, []);
+  const returnFocus = useReturnFocus(!!handing, searchField);
 
   const remove = useMutation({
     mutationFn: (project: t.OwnedProject) => deleteProjectFn({ data: { projectId: project.id } }),
@@ -34,7 +37,7 @@ export function ProjectsTab() {
 
   return (
     <div className="-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-1">
-      <div className="max-w-xl">
+      <div ref={searchRef} className="max-w-xl">
         <UserSearchInline
           existingIds={[]}
           onAdd={setOwner}
@@ -102,6 +105,7 @@ export function ProjectsTab() {
         }
         onConfirm={() => deleting && remove.mutate(deleting)}
         onCancel={cancelDelete}
+        returnFocusTo={searchField}
       />
     </div>
   );
