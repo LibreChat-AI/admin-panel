@@ -1,11 +1,14 @@
 import type { AdminGroup, AdminMember } from '@librechat/data-schemas';
 import type { Role, RolePermissions } from './role';
 
+export type AccessTab = 'groups' | 'roles' | 'projects';
+
 export interface AccessPageProps {
-  activeTab: 'groups' | 'roles';
+  activeTab: AccessTab;
   onTabChange: (tab: string) => void;
   canReadRoles: boolean;
   canReadGroups: boolean;
+  canManageProjects: boolean;
 }
 
 export interface ConfirmDialogProps {

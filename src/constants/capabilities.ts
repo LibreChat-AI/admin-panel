@@ -1,4 +1,7 @@
-import { CAPABILITY_CATEGORIES as UPSTREAM_CAPABILITY_CATEGORIES } from '@librechat/data-schemas/capabilities';
+import {
+  SystemCapabilities as Capabilities,
+  CAPABILITY_CATEGORIES as UPSTREAM_CAPABILITY_CATEGORIES,
+} from '@librechat/data-schemas/capabilities';
 
 export {
   SystemCapabilities,
@@ -21,8 +24,27 @@ export {
 export const READ_AUDIT_LOG_CAPABILITY = 'read:audit_log' as const;
 
 /**
- * Local override of the upstream `CAPABILITY_CATEGORIES` so the System
- * category surfaces `READ_AUDIT_LOG` in the grants editing UI even while the
+ * Gates LibreChat's `/api/admin/projects`. `SystemCapabilities` has it in newer
+ * versions of `@librechat/data-schemas` than the one pinned here.
+ */
+export const MANAGE_PROJECTS_CAPABILITY = 'manage:projects' as const;
+
+/** What opens the Access page. People are searched for to see their projects, so that takes both. */
+export const ACCESS_CAPABILITIES = [
+  Capabilities.READ_ROLES,
+  Capabilities.READ_GROUPS,
+  [MANAGE_PROJECTS_CAPABILITY, Capabilities.READ_USERS],
+] as const;
+
+/** Capabilities the pinned package does not list yet, by the category they belong to. */
+const ADDED_CAPABILITIES: Partial<Record<string, string>> = {
+  system: READ_AUDIT_LOG_CAPABILITY,
+  content: MANAGE_PROJECTS_CAPABILITY,
+};
+
+/**
+ * Local override of the upstream `CAPABILITY_CATEGORIES` so its categories
+ * surface `READ_AUDIT_LOG` and `MANAGE_PROJECTS` in the grants editing UI even while the
  * dep is pinned to `data-schemas@0.0.52` (which predates the category entry).
  * Without this, only seeded admins could ever hold the capability — the
  * grants `CapabilityPanel` had no row to toggle.
@@ -33,11 +55,8 @@ export const READ_AUDIT_LOG_CAPABILITY = 'read:audit_log' as const;
  */
 export const CAPABILITY_CATEGORIES: typeof UPSTREAM_CAPABILITY_CATEGORIES =
   UPSTREAM_CAPABILITY_CATEGORIES.map((cat) => {
-    if (cat.key !== 'system') return cat;
+    const added = ADDED_CAPABILITIES[cat.key];
     const caps = cat.capabilities as readonly string[];
-    if (caps.includes(READ_AUDIT_LOG_CAPABILITY)) return cat;
-    return {
-      ...cat,
-      capabilities: [...cat.capabilities, READ_AUDIT_LOG_CAPABILITY],
-    } as typeof cat;
+    if (!added || caps.includes(added)) return cat;
+    return { ...cat, capabilities: [...cat.capabilities, added] } as typeof cat;
   });
