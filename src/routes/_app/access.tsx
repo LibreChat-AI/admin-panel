@@ -1,17 +1,16 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import type * as t from '@/types';
 import { AccessDenied, PermissionsUnavailable } from '@/components/shared';
 import { AccessPage } from '@/components/access';
-import { SystemCapabilities } from '@/constants';
+import { MANAGE_PROJECTS_CAPABILITY, SystemCapabilities } from '@/constants';
 import { useCapabilities } from '@/hooks';
-
-type Tab = 'groups' | 'roles';
 
 interface AccessSearch {
   tab?: string;
 }
 
-function isValidTab(value?: string): value is Tab {
-  return value === 'groups' || value === 'roles';
+function isValidTab(value?: string): value is t.AccessTab {
+  return value === 'groups' || value === 'roles' || value === 'projects';
 }
 
 export const Route = createFileRoute('/_app/access')({
@@ -32,16 +31,21 @@ function AccessRoute() {
   const canReadRoles = hasCapability(SystemCapabilities.READ_ROLES);
   const canReadGroups = hasCapability(SystemCapabilities.READ_GROUPS);
 
-  if (!canReadRoles && !canReadGroups) {
+  /** People are searched for to see their projects. */
+  const canManageProjects =
+    hasCapability(MANAGE_PROJECTS_CAPABILITY) && hasCapability(SystemCapabilities.READ_USERS);
+
+  const allowed: Record<t.AccessTab, boolean> = {
+    roles: canReadRoles,
+    groups: canReadGroups,
+    projects: canManageProjects,
+  };
+  const order: t.AccessTab[] = ['roles', 'groups', 'projects'];
+  const defaultTab = order.find((value) => allowed[value]);
+  if (!defaultTab) {
     return <AccessDenied />;
   }
-
-  const defaultTab: Tab = canReadRoles ? 'roles' : 'groups';
-  const requestedTab: Tab = isValidTab(tab) ? tab : defaultTab;
-  const activeTab: Tab =
-    (requestedTab === 'roles' && !canReadRoles) || (requestedTab === 'groups' && !canReadGroups)
-      ? defaultTab
-      : requestedTab;
+  const activeTab = isValidTab(tab) && allowed[tab] ? tab : defaultTab;
 
   const handleTabChange = (value: string) => {
     if (isValidTab(value)) {
@@ -55,6 +59,7 @@ function AccessRoute() {
       onTabChange={handleTabChange}
       canReadRoles={canReadRoles}
       canReadGroups={canReadGroups}
+      canManageProjects={canManageProjects}
     />
   );
 }

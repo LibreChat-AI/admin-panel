@@ -16,6 +16,7 @@ export type * from './layout';
 export type * from './mcp';
 export type * from './preview';
 export type * from './review';
+export type * from './project';
 export type * from './providers';
 export type * from './role';
 export type * from './scope';

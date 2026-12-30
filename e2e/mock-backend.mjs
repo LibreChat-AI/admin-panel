@@ -46,6 +46,24 @@ const users = [
 
 const userNamed = (name) => users.find((user) => user.name === name);
 
+/** What LibreChat lets an admin know of projects: who owns them and who they are shared with. */
+const projects = [
+  {
+    name: 'Website relaunch',
+    owner: 'Bob Martinez',
+    people: ['Alice Chen', 'Carol Nguyen'],
+    others: 1,
+  },
+  { name: 'Quarterly report', owner: 'Bob Martinez', people: ['David Kim'], others: 0 },
+  { name: 'Personal notes', owner: 'Bob Martinez', people: [], others: 0 },
+].map(({ owner, people, ...project }) => ({
+  id: objectId(),
+  createdAt: new Date(SEEDED_AT).toISOString(),
+  owner: userNamed(owner)._id,
+  people: people.map((name) => userNamed(name)._id),
+  ...project,
+}));
+
 /** The signed-in admin, who every write is attributed to. */
 const CALLER = userNamed('Test Admin');
 
@@ -180,6 +198,7 @@ const toMember = (user) => ({
 
 const ROLE_NOT_FOUND = [404, { error: 'Role not found' }];
 const GROUP_NOT_FOUND = [404, { error: 'Group not found' }];
+const PROJECT_NOT_FOUND = [404, { code: 'not_found', error: 'Project not found' }];
 const USER_NOT_FOUND = [404, { error: 'User not found' }];
 const INVALID_GROUP_ID = [400, { error: 'Invalid group ID format' }];
 const INVALID_USER_ID = [400, { error: 'Invalid user ID format' }];
@@ -548,6 +567,52 @@ const handlers = {
     return [200, { success: true }];
   }),
 
+  'GET /api/admin/projects': admin((_body, _req, _params, query) => {
+    const owned = projects.filter((project) => project.owner === query.get('userId'));
+    return [
+      200,
+      {
+        projects: owned.map(({ id, name, createdAt, people, others }) => ({
+          id,
+          name,
+          createdAt,
+          people: people.length,
+          others,
+        })),
+        total: owned.length,
+        limit: 200,
+        offset: 0,
+      },
+    ];
+  }),
+  'GET /api/admin/projects/:id/people': admin((_body, _req, { id }) => {
+    const project = projects.find((entry) => entry.id === id);
+    if (!project) return PROJECT_NOT_FOUND;
+    const people = project.people.map(findUser).map(({ _id, name }) => ({ id: _id, name }));
+    return [200, { people }];
+  }),
+  'POST /api/admin/projects/:id/owner': admin((body, _req, { id }) => {
+    const project = projects.find((entry) => entry.id === id);
+    if (!project) return PROJECT_NOT_FOUND;
+    if (!project.people.includes(body.userId))
+      return [
+        400,
+        { code: 'not_member', error: 'The new owner has to be a member of the project' },
+      ];
+    /** Stands for somebody at `maxProjectsPerUser`. */
+    if (findUser(body.userId).name === 'Carol Nguyen')
+      return [409, { code: 'limit', error: 'The new owner has reached the project limit' }];
+    project.people = [...project.people.filter((user) => user !== body.userId), project.owner];
+    project.owner = body.userId;
+    return [200, { projectId: id, owner: body.userId }];
+  }),
+  'DELETE /api/projects/:id': admin((_body, _req, { id }) => {
+    const index = projects.findIndex((entry) => entry.id === id);
+    if (index < 0) return PROJECT_NOT_FOUND;
+    projects.splice(index, 1);
+    return [200, { deletedCount: 1 }];
+  }),
+
   'GET /api/admin/users/search': admin((_body, _req, _params, query) => {
     const q = query.get('q')?.trim() ?? '';
     if (!q) return [400, { error: 'Query parameter "q" is required' }];
@@ -572,7 +637,7 @@ const handlers = {
   }),
   'GET /api/admin/grants/effective': admin(() => [
     200,
-    { capabilities: Object.values(SystemCapabilities) },
+    { capabilities: [...Object.values(SystemCapabilities), 'manage:projects'] },
   ]),
   'GET /api/admin/grants/:principalType/:principalId': admin(
     (_body, _req, { principalType, principalId }) => {

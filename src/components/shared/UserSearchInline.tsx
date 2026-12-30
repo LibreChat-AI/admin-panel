@@ -14,8 +14,10 @@ export function UserSearchInline({
   onAdd,
   listboxId = 'user-search-results',
   disabled,
+  placeholder,
 }: t.UserSearchInlineProps) {
   const localize = useLocalize();
+  const label = placeholder ?? localize('com_access_add_members_placeholder');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [showResults, setShowResults] = useState(false);
@@ -234,8 +236,8 @@ export function UserSearchInline({
         onFocus={() => {
           if (results.length > 0 && debouncedQuery.trim()) setShowResults(true);
         }}
-        placeholder={localize('com_access_add_members_placeholder')}
-        aria-label={localize('com_access_add_members_placeholder')}
+        placeholder={label}
+        aria-label={label}
         aria-expanded={listOpen}
         aria-autocomplete="list"
         aria-controls={listboxId}

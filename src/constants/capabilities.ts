@@ -21,6 +21,12 @@ export {
 export const READ_AUDIT_LOG_CAPABILITY = 'read:audit_log' as const;
 
 /**
+ * Gates LibreChat's `/api/admin/projects`. `SystemCapabilities` has it in newer
+ * versions of `@librechat/data-schemas` than the one pinned here.
+ */
+export const MANAGE_PROJECTS_CAPABILITY = 'manage:projects' as const;
+
+/**
  * Local override of the upstream `CAPABILITY_CATEGORIES` so the System
  * category surfaces `READ_AUDIT_LOG` in the grants editing UI even while the
  * dep is pinned to `data-schemas@0.0.52` (which predates the category entry).

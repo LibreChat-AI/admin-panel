@@ -176,6 +176,8 @@ export interface UserSearchInlineProps {
   onAdd: (user: AdminUserSearchResult) => void;
   listboxId?: string;
   disabled?: boolean;
+  /** What the field is for, where that is not adding members. */
+  placeholder?: string;
 }
 
 /** `useDiscardPrompt`: whether the discard prompt shows, and its actions. */
